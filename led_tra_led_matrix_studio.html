@@ -1,0 +1,2684 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>臺鐵列車 LED 顯示器自訂編輯器 | TRA LED Matrix Studio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: #060a14;
+      --bg-panel: #0d1526;
+      --bg-card: #121d33;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: radial-gradient(circle at 20% 0%, #102042 0%, #060a14 62%);
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.7); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.9); }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+    }
+
+    /* Train exterior liveries */
+    .train-body-stainless {
+      background: linear-gradient(180deg, #c2410c 0%, #ea580c 11%, #e4e4e7 11.5%, #a1a1aa 36%, #d4d4d8 64%, #71717a 100%);
+      box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.35), 0 18px 40px rgba(0, 0, 0, 0.6);
+    }
+    .train-body-emu3000 {
+      background: linear-gradient(180deg, #155e75 0%, #0e7490 11%, #f8fafc 11.5%, #e2e8f0 58%, #cbd5e1 100%);
+      box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.22), 0 18px 40px rgba(0, 0, 0, 0.55);
+    }
+    .train-body-local {
+      background: linear-gradient(180deg, #1d4ed8 0%, #2563eb 11%, #e2e8f0 11.5%, #cbd5e1 55%, #94a3b8 100%);
+      box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.28), 0 18px 40px rgba(0, 0, 0, 0.55);
+    }
+    .train-body-dark {
+      background: radial-gradient(circle at 50% 50%, #111827 0%, #04070e 100%);
+      box-shadow: inset 0 0 32px rgba(0, 0, 0, 0.85), 0 18px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Realistic rubber bezel + recessed dark glass */
+    .led-bezel {
+      background: linear-gradient(145deg, #27272a, #09090b);
+      padding: 10px;
+      border-radius: 20px;
+      box-shadow:
+        0 12px 30px rgba(0, 0, 0, 0.8),
+        inset 0 2px 3px rgba(255, 255, 255, 0.14),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.9);
+      border: 2px solid #18181b;
+    }
+
+    .led-screen-glass {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #030406;
+      box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.95);
+    }
+
+    .led-screen-glass::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(168deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.01) 34%, transparent 35%);
+    }
+
+    .tab-btn.active {
+      background: rgba(37, 99, 235, 0.24);
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+
+    .preset-card {
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .preset-card:hover {
+      transform: translateY(-1px);
+      border-color: rgba(56, 189, 248, 0.6);
+    }
+    .preset-card.active {
+      border-color: #38bdf8;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.28);
+      background: rgba(14, 30, 58, 0.95);
+    }
+
+    .color-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      cursor: pointer;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .color-dot:hover { transform: scale(1.14); }
+    .color-dot.selected {
+      border-color: #ffffff;
+      transform: scale(1.18);
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    .pixel-edit-cursor { cursor: crosshair; }
+
+    .toast-enter { animation: toastSlide 0.22s ease-out forwards; }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#070c18]/92 backdrop-blur-md">
+    <div class="max-w-[1540px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-900/40 shrink-0">
+          <i data-lucide="train-front" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="truncate">
+          <h1 class="text-sm sm:text-base font-bold tracking-wide text-white truncate">
+            台灣鐵路 LED 顯示器自訂編輯器
+          </h1>
+          <p class="text-[11px] text-slate-400 hidden md:block">
+            高清晰點陣燈珠模擬 · 自訂尺寸比例 · 互動像素編輯 · 全螢幕車側展示 · PNG / GIF 匯出
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btnFullscreenTop" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600/90 hover:bg-indigo-500 text-white shadow-md shadow-indigo-950/50 transition" title="模擬實際列車側邊顯示器全螢幕展示">
+          <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">全螢幕展示</span>
+        </button>
+        <button id="btnHelpModal" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <i data-lucide="help-circle" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span class="hidden md:inline">使用說明</span>
+        </button>
+        <button id="btnReset" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">恢復預設</span>
+        </button>
+        <button id="btnExportPngTop" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white transition">
+          <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
+          <span>PNG</span>
+        </button>
+        <button id="btnExportGifTop" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition">
+          <i data-lucide="film" class="w-3.5 h-3.5"></i>
+          <span>GIF</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-[1540px] mx-auto px-4 sm:px-6 py-4">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT: Settings Panel -->
+      <section class="lg:col-span-5 xl:col-span-4 bg-[#0d1526]/95 border border-slate-800/90 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+        <!-- 4 Navigation Tabs -->
+        <div class="grid grid-cols-4 gap-1 p-2 bg-[#080e1c] border-b border-slate-800/80">
+          <button type="button" data-tab="content" class="tab-btn active flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 rounded-lg text-xs font-medium border border-transparent text-slate-400 hover:text-slate-200 transition">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+            <span>內容資訊</span>
+          </button>
+          <button type="button" data-tab="led" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 rounded-lg text-xs font-medium border border-transparent text-slate-400 hover:text-slate-200 transition">
+            <i data-lucide="grid-3x3" class="w-3.5 h-3.5"></i>
+            <span>點陣編輯</span>
+          </button>
+          <button type="button" data-tab="motion" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 rounded-lg text-xs font-medium border border-transparent text-slate-400 hover:text-slate-200 transition">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>動態輪播</span>
+          </button>
+          <button type="button" data-tab="saved" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2 px-1 rounded-lg text-xs font-medium border border-transparent text-slate-400 hover:text-slate-200 transition">
+            <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
+            <span>我的作品</span>
+          </button>
+        </div>
+
+        <!-- Tab Panes -->
+        <div class="p-4 space-y-3.5 lg:max-h-[calc(100vh-132px)] lg:overflow-y-auto">
+
+          <!-- TAB 1: CONTENT -->
+          <div id="tab-content" class="tab-pane space-y-3.5">
+            <!-- Layout Mode & Font Size -->
+            <div class="bg-[#121d33] border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-semibold text-sky-300 uppercase tracking-wider">顯示排版模式</label>
+                <span class="text-[11px] text-slate-400">可對應不同臺鐵車型</span>
+              </div>
+              <div class="grid grid-cols-12 gap-2">
+                <div class="col-span-8">
+                  <select id="layoutMode" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+                    <option value="modern-bar">現代長條雙向（車種車次｜起訖｜狀態）</option>
+                    <option value="emu3000">EMU3000 新自強（對號座＋紅底＋經線）</option>
+                    <option value="emu900">EMU900 區間快（大車廂框＋橘底車種）</option>
+                    <option value="classic-tri">經典三色點陣（紅車廂＋綠車次＋橘字）</option>
+                    <option value="free-text">自由文字模式（任意中英文／符號）</option>
+                  </select>
+                </div>
+                <div class="col-span-4">
+                  <select id="fontSizeMode" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-2 py-2 text-xs text-white focus:outline-none focus:border-sky-500" title="字體大小">
+                    <option value="small">字體：小</option>
+                    <option value="medium" selected>字體：標準</option>
+                    <option value="large">字體：大</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Structured Train Fields -->
+            <div id="structuredFields" class="space-y-3.5">
+              <div class="bg-[#121d33] border border-slate-800 rounded-xl p-3.5 space-y-3">
+                <div class="text-xs font-semibold text-sky-300 uppercase tracking-wider">列車基本設定</div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">列車種類</label>
+                    <select id="trainTypeSelect" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-sky-500">
+                      <option value="自強號">自強號</option>
+                      <option value="新自強號">新自強號</option>
+                      <option value="新自強">新自強 (簡稱)</option>
+                      <option value="普悠瑪">普悠瑪</option>
+                      <option value="太魯閣">太魯閣</option>
+                      <option value="莒光號">莒光號</option>
+                      <option value="區間快車">區間快車</option>
+                      <option value="區間車">區間車</option>
+                      <option value="緊急通知">緊急通知</option>
+                      <option value="__custom__">自訂文字...</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">列車車次</label>
+                    <input id="trainNo" type="text" maxlength="10" value="1027" placeholder="例如 1027" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500" />
+                  </div>
+                </div>
+
+                <div id="customTrainTypeWrap" class="hidden">
+                  <label class="block text-xs text-slate-400 mb-1">自訂列車種類名稱</label>
+                  <input id="customTrainType" type="text" maxlength="12" placeholder="輸入自訂車種，如 鳴日號" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">車廂 / 座位標示</label>
+                    <input id="carLabel" type="text" maxlength="10" value="對號座" placeholder="對號座 / 自由座 / 10" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">行經路線</label>
+                    <select id="viaLine" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-sky-500">
+                      <option value="山線">山線</option>
+                      <option value="海線">海線</option>
+                      <option value="南迴線">南迴線</option>
+                      <option value="花東線">花東線</option>
+                      <option value="北迴線">北迴線</option>
+                      <option value="宜蘭線">宜蘭線</option>
+                      <option value="">不顯示路線</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Origin / Destination / Status -->
+              <div class="bg-[#121d33] border border-slate-800 rounded-xl p-3.5 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-sky-300 uppercase tracking-wider">起訖站與狀態</span>
+                  <button id="btnSwapStations" type="button" class="inline-flex items-center gap-1 text-[11px] text-sky-400 hover:text-sky-300">
+                    <i data-lucide="arrow-left-right" class="w-3 h-3"></i>
+                    <span>起訖互換</span>
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-11 gap-2 items-end">
+                  <div class="col-span-4">
+                    <label class="block text-xs text-slate-400 mb-1">出發站</label>
+                    <input id="originStation" type="text" maxlength="16" value="台北" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-sky-500" />
+                  </div>
+                  <div class="col-span-3">
+                    <label class="block text-xs text-slate-400 mb-1">符號</label>
+                    <select id="arrowStyle" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-1 py-2 text-sm text-white text-center focus:outline-none focus:border-sky-500">
+                      <option value="⇔">⇔</option>
+                      <option value="→">→</option>
+                      <option value="往">往</option>
+                      <option value="-">-</option>
+                    </select>
+                  </div>
+                  <div class="col-span-4">
+                    <label class="block text-xs text-slate-400 mb-1">目的地</label>
+                    <input id="destStation" type="text" maxlength="16" value="高雄" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-sky-500" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">狀態框文字</label>
+                    <input id="statusText" type="text" maxlength="8" value="準點" placeholder="準點 / 晚 3 分" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">英文對照（雙語頁）</label>
+                    <input id="englishSubtitle" type="text" maxlength="44" value="Tze-Chiang 1027  Taipei - Kaohsiung" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 pt-0.5">
+                  <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+                    <input id="showTrainType" type="checkbox" checked class="rounded bg-slate-900 border-slate-600 text-blue-500 focus:ring-0" />
+                    <span>顯示車種</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+                    <input id="showTrainNo" type="checkbox" checked class="rounded bg-slate-900 border-slate-600 text-blue-500 focus:ring-0" />
+                    <span>顯示車次</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+                    <input id="showStatusBox" type="checkbox" checked class="rounded bg-slate-900 border-slate-600 text-blue-500 focus:ring-0" />
+                    <span>顯示狀態框</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Free Text Fields -->
+            <div id="freeTextFields" class="hidden bg-[#121d33] border border-slate-800 rounded-xl p-3.5 space-y-3">
+              <div class="text-xs font-semibold text-sky-300 uppercase tracking-wider">自訂中英文、數字與符號</div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">第一行文字</label>
+                <input id="freeLine1" type="text" maxlength="64" value=">>> 歡迎搭乘 臺灣鐵路 <<<" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">第二行文字（留空即大字單行顯示）</label>
+                <input id="freeLine2" type="text" maxlength="64" value="Taipei 台北 ⇔ Kaohsiung 高雄" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500" />
+              </div>
+              <!-- Quick Symbol Bar -->
+              <div>
+                <div class="text-[11px] text-slate-400 mb-1.5">快速插入鐵道符號（插入至第一行）</div>
+                <div id="symbolBar" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">對齊方式</label>
+                  <select id="freeAlign" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+                    <option value="center">置中對齊</option>
+                    <option value="left">靠左對齊</option>
+                  </select>
+                </div>
+                <div class="flex items-end pb-1">
+                  <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                    <input id="freeOuterBorder" type="checkbox" class="rounded bg-slate-900 border-slate-600 text-blue-500 focus:ring-0" />
+                    <span>加上發光外框</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Multi-Color LED Controls (7 colors) -->
+            <div class="bg-[#121d33] border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+              <div class="text-xs font-semibold text-sky-300 uppercase tracking-wider">多色 LED 燈色設定（紅/橘/黃/綠/青/白/藍）</div>
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs text-slate-300">車種底色 / 第一行</span>
+                  <div class="flex items-center gap-1.5" data-color-group="primaryColor"></div>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs text-slate-300">主要站名 / 第二行</span>
+                  <div class="flex items-center gap-1.5" data-color-group="mainTextColor"></div>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs text-slate-300">狀態框 / 強調色</span>
+                  <div class="flex items-center gap-1.5" data-color-group="accentColor"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: LED MATRIX & PIXEL EDITOR -->
+          <div id="tab-led" class="tab-pane hidden space-y-3.5">
+            <!-- Aspect Ratio & Resolution -->
+            <div class="bg-[#121d33] border border-slate-800 rounded-xl p-3.5 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-sky-300 uppercase tracking-wider">尺寸與長寬比例調整</span>
+                <span id="ratioReadout" class="text-[11px] font-mono text-sky-400">5.0 : 1</span>
+              </div>
+
+              <div class="grid grid-cols-4 gap-1.5">
+                <button type="button" data-res="288,48" class="res-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700 transition">6:1 超長</button>
+                <button type="button" data-res="240,48" class="res-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700 transition">5:1 高清</button>
+                <button type="button" data-res="192,48" class="res-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700 transition">4:1 標準</button>
+                <button type="button" data-res="144,48" class="res-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700 transition">3:1 經典</button>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">水平 LED 點數（寬度）</span>
+                  <span id="valCols" class="font-mono text-sky-400">240 px</span>
+                </div>
+                <input id="matrixCols" type="range" min="112" max="320" step="8" value="240" class="w-full" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">垂直 LED 點數（高度）</span>
+                  <span id="valRows" class="font-mono text-sky-400">48 px</span>
+                </div>
+                <input id="matrixRows" type="range" min="28" max="64" step="4" value="48" class="w-full" />
+              </div>
+            </div>
+
+            <!-- LED Bead Geometry & Clarity -->
+            <div class="bg-[#121d33] border border-slate-800 rounded-xl p-3.5 space-y-3">
+              <div class="text-xs font-semibold text-sky-300 uppercase tracking-wider">LED 燈珠大小、間距與清晰度</div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">燈珠大小（佔比）</span>
+                  <span id="valDotSize" class="font-mono text-sky-400">74%</span>
+                </div>
+                <input id="dotSize" type="range" min="45" max="94" step="1" value="74" class="w-full" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">燈珠間距（每格像素）</span>
+                  <span id="valDotPitch" class="font-mono text-sky-400">5 px</span>
+                </div>
+                <input id="dotPitch" type="range" min="3" max="9" step="1" value="5" class="w-full" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">LED 發光亮度與光暈</span>
+                  <span id="valBrightness" class="font-mono text-sky-400">80%</span>
+                </div>
+                <input id="brightness" type="range" min="20" max="130" step="5" value="80" class="w-full" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">字體筆畫銳利門檻（越大越清晰）</span>
+                  <span id="valSharpness" class="font-mono text-sky-400">68%</span>
+                </div>
+                <input id="sharpness" type="range" min="30" max="95" step="5" value="68" class="w-full" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">燈珠形狀</label>
+                  <select id="dotShape" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500">
+                    <option value="circle">圓形燈珠（真實感）</option>
+                    <option value="square">方型燈珠（銳利高密）</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">車體外框塗裝</label>
+                  <select id="bezelStyle" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500">
+                    <option value="stainless">不鏽鋼車體（橘條紋）</option>
+                    <option value="emu3000">EMU3000 白車體</option>
+                    <option value="local">區間車藍銀車體</option>
+                    <option value="dark">純黑夜間面板</option>
+                  </select>
+                </div>
+              </div>
+
+              <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-0.5">
+                <input id="showUnlitGrid" type="checkbox" checked class="rounded bg-slate-900 border-slate-600 text-blue-500 focus:ring-0" />
+                <span>顯示未點亮 LED 灰色底格點陣</span>
+              </label>
+            </div>
+
+            <!-- Interactive Pixel Dot-Matrix Paint Mode -->
+            <div class="bg-[#121d33] border border-sky-500/30 rounded-xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-sky-300 uppercase tracking-wider">互動點陣畫筆（微調單顆燈珠）</span>
+                <label class="inline-flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+                  <input id="pixelEditEnabled" type="checkbox" class="rounded bg-slate-900 border-slate-600 text-sky-500 focus:ring-0" />
+                  <span>開啟畫筆</span>
+                </label>
+              </div>
+              <p class="text-[11px] text-slate-400 leading-relaxed">
+                開啟後可直接在右側 LED 預覽畫面點擊或拖曳，逐顆點亮／塗繪或擦除自訂燈珠（適合繪製小圖示、箭頭或邊框）。
+              </p>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5" id="brushColorGroup"></div>
+                <div class="flex items-center gap-1.5">
+                  <button id="btnBrushErase" type="button" class="px-2 py-1 rounded text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">橡皮擦</button>
+                  <button id="btnClearPixels" type="button" class="px-2 py-1 rounded text-[11px] bg-rose-950/70 hover:bg-rose-900 text-rose-200 border border-rose-700/50">清除筆跡</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: MOTION & CAROUSEL -->
+          <div id="tab-motion" class="tab-pane hidden space-y-3.5">
+            <div class="bg-[#121d33] border border-slate-800 rounded-xl p-3.5 space-y-3.5">
+              <div class="text-xs font-semibold text-sky-300 uppercase tracking-wider">跑馬燈與閃爍效果</div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">跑馬燈方向</label>
+                  <select id="marqueeMode" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+                    <option value="none">關閉（靜態顯示）</option>
+                    <option value="left">向左捲動 ←</option>
+                    <option value="right">向右捲動 →</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">文字閃爍</label>
+                  <select id="blinkMode" class="w-full bg-[#080e1c] border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+                    <option value="none">關閉</option>
+                    <option value="slow">慢速閃爍</option>
+                    <option value="medium">中速閃爍</option>
+                    <option value="fast">快速閃爍</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">跑馬燈捲動速度</span>
+                  <span id="valMarqueeSpeed" class="font-mono text-sky-400">45 格/秒</span>
+                </div>
+                <input id="marqueeSpeed" type="range" min="15" max="120" step="5" value="45" class="w-full" />
+              </div>
+            </div>
+
+            <div class="bg-[#121d33] border border-slate-800 rounded-xl p-3.5 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-sky-300 uppercase tracking-wider">多頁輪播（中英文切換）</span>
+                <label class="inline-flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+                  <input id="carouselEnabled" type="checkbox" class="rounded bg-slate-900 border-slate-600 text-blue-500 focus:ring-0" />
+                  <span>啟用輪播</span>
+                </label>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-300">每頁停留時間</span>
+                  <span id="valCarouselInterval" class="font-mono text-sky-400">2.5 秒</span>
+                </div>
+                <input id="carouselInterval" type="range" min="1" max="6" step="0.5" value="2.5" class="w-full" />
+              </div>
+
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] text-slate-400">輪播頁面清單（第 1 頁為主畫面）</span>
+                  <button id="btnAddPage" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded bg-blue-600/80 hover:bg-blue-500 text-[11px] text-white transition">
+                    <i data-lucide="plus" class="w-3 h-3"></i>
+                    <span>新增頁面</span>
+                  </button>
+                </div>
+                <div id="carouselPageList" class="space-y-2"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: SAVED WORKS -->
+          <div id="tab-saved" class="tab-pane hidden space-y-3.5">
+            <div class="bg-[#121d33] border border-slate-800 rounded-xl p-3.5 space-y-3">
+              <div class="text-xs font-semibold text-sky-300 uppercase tracking-wider">儲存目前設計</div>
+              <div class="flex gap-2">
+                <input id="saveNameInput" type="text" maxlength="24" placeholder="輸入作品名稱，如：返鄉新自強" class="flex-1 bg-[#080e1c] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
+                <button id="btnSavePreset" type="button" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-medium text-white shrink-0 transition">
+                  儲存
+                </button>
+              </div>
+              <div class="flex gap-2 pt-1">
+                <button id="btnExportJson" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 transition">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>匯出 JSON</span>
+                </button>
+                <label class="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 cursor-pointer transition">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>匯入 JSON</span>
+                  <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <div class="bg-[#121d33] border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+              <div class="text-xs font-semibold text-sky-300 uppercase tracking-wider">已儲存的作品清單</div>
+              <div id="savedPresetList" class="space-y-2"></div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- RIGHT: Live LED Preview + Popular Templates -->
+      <section class="lg:col-span-7 xl:col-span-8 space-y-4 lg:sticky lg:top-[72px]">
+
+        <!-- Main LED Display Showcase -->
+        <div class="bg-[#0d1526]/95 border border-slate-800/90 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="relative flex h-2.5 w-2.5">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+              </span>
+              <span class="text-sm font-semibold text-white">即時高清晰 LED 預覽</span>
+              <span id="activeMatrixBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">240 × 48 LED</span>
+              <span id="pageStatusBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">第 1 / 2 頁</span>
+              <span id="pixelModeBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">畫筆模式開啟</span>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button id="btnTogglePlay" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                <i data-lucide="pause" class="w-3.5 h-3.5"></i>
+                <span id="playBtnText">暫停</span>
+              </button>
+              <button id="btnNextPage" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition" title="切換預覽下一頁">
+                <i data-lucide="skip-forward" class="w-3.5 h-3.5"></i>
+                <span>下一頁</span>
+              </button>
+              <button id="btnFullscreen" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-indigo-600/90 hover:bg-indigo-500 text-white transition" title="全螢幕模擬實際列車側邊顯示器">
+                <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                <span>全螢幕</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Realistic Train Exterior + Rubber Bezel + Canvas -->
+          <div id="trainExteriorFrame" class="train-body-stainless rounded-2xl p-4 sm:p-7 flex flex-col items-center justify-center transition-all duration-300 relative overflow-hidden">
+            <div class="w-full flex items-center justify-between text-[10px] font-bold tracking-widest opacity-45 mb-2 px-1 select-none" id="trainHeaderDeco">
+              <span class="text-slate-900">TAIWAN RAILWAYS · 臺鐵公司</span>
+              <span class="text-slate-900">SIDE DESTINATION LED</span>
+            </div>
+
+            <div class="led-bezel w-full max-w-full flex items-center justify-center">
+              <div class="led-screen-glass w-full flex items-center justify-center">
+                <canvas id="ledCanvas" class="block max-w-full h-auto"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Export & Save Action Bar -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button id="btnExportPng" type="button" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-500 hover:to-sky-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-blue-950/50 transition">
+              <i data-lucide="image-down" class="w-4 h-4"></i>
+              <span>下載 PNG 靜態圖</span>
+            </button>
+
+            <button id="btnExportGif" type="button" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-emerald-950/50 transition">
+              <i data-lucide="film" class="w-4 h-4"></i>
+              <span>匯出 GIF 動態圖</span>
+            </button>
+
+            <button id="btnQuickSave" type="button" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs sm:text-sm font-medium border border-slate-700 transition">
+              <i data-lucide="save" class="w-4 h-4 text-sky-400"></i>
+              <span>儲存作品</span>
+            </button>
+          </div>
+
+          <!-- GIF Export Progress Bar -->
+          <div id="gifProgressWrap" class="hidden bg-[#080e1c] border border-emerald-500/30 rounded-xl p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span id="gifProgressLabel" class="text-emerald-300 font-medium">正在錄製並編碼 GIF 動畫...</span>
+              <span id="gifProgressPct" class="font-mono text-emerald-400">0%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="gifProgressBar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-100" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Live Technical Readout -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="bg-[#080e1c] border border-slate-800/80 rounded-xl px-3 py-2">
+              <div class="text-[10px] text-slate-400">LED 點陣總數</div>
+              <div id="statTotalDots" class="text-xs font-mono font-semibold text-slate-200 mt-0.5">11,520 顆</div>
+            </div>
+            <div class="bg-[#080e1c] border border-slate-800/80 rounded-xl px-3 py-2">
+              <div class="text-[10px] text-slate-400">目前點亮燈珠</div>
+              <div id="statLitDots" class="text-xs font-mono font-semibold text-amber-300 mt-0.5">-- 顆</div>
+            </div>
+            <div class="bg-[#080e1c] border border-slate-800/80 rounded-xl px-3 py-2">
+              <div class="text-[10px] text-slate-400">動態效果</div>
+              <div id="statEffects" class="text-xs font-semibold text-sky-300 mt-0.5 truncate">靜止顯示</div>
+            </div>
+            <div class="bg-[#080e1c] border border-slate-800/80 rounded-xl px-3 py-2">
+              <div class="text-[10px] text-slate-400">畫布輸出解析度</div>
+              <div id="statCanvasSize" class="text-xs font-mono font-semibold text-slate-200 mt-0.5">1210 × 250</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Popular Train Templates Grid -->
+        <div class="bg-[#0d1526]/95 border border-slate-800/90 rounded-2xl p-4 shadow-xl space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="star" class="w-4 h-4 text-amber-400"></i>
+              <span class="text-xs sm:text-sm font-semibold text-slate-100">熱門列車範本庫（點擊一鍵套用）</span>
+            </div>
+            <span class="text-[11px] text-slate-400">涵蓋自強 / 莒光 / 區間快 / 區間車 / 跑馬燈</span>
+          </div>
+          <div id="presetButtons" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5"></div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- Fullscreen Train Side Display Overlay -->
+  <div id="fullscreenOverlay" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center p-4 sm:p-10 transition-colors duration-300 train-body-stainless">
+    <!-- Top floating HUD -->
+    <div class="absolute top-4 left-4 right-4 flex items-center justify-between gap-2 z-10">
+      <div class="flex items-center gap-2 bg-slate-950/75 backdrop-blur-md px-3.5 py-2 rounded-xl border border-slate-700/70">
+        <i data-lucide="train-front" class="w-4 h-4 text-sky-400"></i>
+        <span class="text-xs font-semibold text-white">臺鐵列車側邊 LED 全螢幕展示模式</span>
+        <span id="fsPageBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300">1/2</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-slate-950/75 backdrop-blur-md p-1.5 rounded-xl border border-slate-700/70">
+        <select id="fsLiverySelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none">
+          <option value="stainless">不鏽鋼橘條紋</option>
+          <option value="emu3000">EMU3000 白車體</option>
+          <option value="local">區間車藍銀</option>
+          <option value="dark">夜間純黑模式</option>
+        </select>
+        <button id="fsBtnPlay" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-white transition">暫停</button>
+        <button id="fsBtnNext" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-white transition">換頁</button>
+        <button id="fsBtnClose" type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          <span>結束 (ESC)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Giant Train Side LED Housing -->
+    <div class="w-full max-w-[1440px] flex flex-col items-center">
+      <div id="fsTrainDeco" class="w-full flex items-center justify-between text-xs font-bold tracking-[0.22em] opacity-45 mb-3 px-2 select-none text-slate-900">
+        <span>TAIWAN RAILWAYS · 臺灣鐵路股份有限公司</span>
+        <span>CAR SIDE DESTINATION INDICATOR</span>
+      </div>
+      <div class="led-bezel w-full p-3 sm:p-5 rounded-[28px]">
+        <div class="led-screen-glass w-full flex items-center justify-center rounded-[16px]">
+          <canvas id="fsLedCanvas" class="block w-full h-auto"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0e172a] border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-5 h-5 text-sky-400"></i>
+          <h2 class="text-base font-bold text-white">使用說明與功能導覽</h2>
+        </div>
+        <button id="btnCloseHelp" type="button" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-2.5 text-xs text-slate-300 leading-relaxed">
+        <p><strong class="text-sky-300">1. 高清晰點陣模擬：</strong>預設採 240×48 高密度 LED 點陣與銳利門檻，讓繁體中文筆畫清晰分明；您可在「點陣編輯」自由調整長寬比例（6:1／5:1／4:1／3:1）、燈珠大小、間距與亮度。</p>
+        <p><strong class="text-sky-300">2. 互動點陣畫筆：</strong>在「點陣編輯」開啟畫筆後，可直接在預覽畫面逐顆點擊或拖曳繪製自訂燈珠，搭配 7 色 LED 自由創作符號或裝飾框。</p>
+        <p><strong class="text-sky-300">3. 動態效果與多頁輪播：</strong>在「動態輪播」可開啟左右跑馬燈、三段閃爍與中英文多頁輪播，匯出 GIF 時將自動完整錄製動態循環。</p>
+        <p><strong class="text-sky-300">4. 全螢幕列車展示：</strong>點擊「全螢幕展示」可切換為實際列車側邊視角，並自由更換不鏽鋼、EMU3000 白車體、區間車藍銀或夜間純黑背景。</p>
+      </div>
+      <div class="flex justify-end pt-1">
+        <button id="btnConfirmHelp" type="button" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white">開始編輯</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. CONSTANTS, SYMBOLS & PRESETS
+      // ============================================================
+      const LED_PALETTE = [
+        { id: 'red',    name: '紅', hex: '#ff2222' },
+        { id: 'orange', name: '橘', hex: '#ff8400' },
+        { id: 'yellow', name: '黃', hex: '#ffd900' },
+        { id: 'green',  name: '綠', hex: '#14f046' },
+        { id: 'cyan',   name: '青', hex: '#00e5ff' },
+        { id: 'white',  name: '白', hex: '#f4f8ff' },
+        { id: 'blue',   name: '藍', hex: '#2990ff' }
+      ];
+
+      const QUICK_SYMBOLS = ['⇔', '→', '←', '★', '▶', '◀', '●', '▲', '｜', '✓', '>>>', '<<<'];
+
+      const PRESETS = [
+        {
+          id: 'modern-tzechiang',
+          label: '自強號 1027',
+          sub: '經典長條 · 台北 ⇔ 高雄',
+          badgeColor: '#ff2222',
+          badgeText: '自強 1027',
+          state: {
+            layoutMode: 'modern-bar',
+            fontSizeMode: 'medium',
+            trainTypeSelect: '新自強號',
+            customTrainType: '',
+            trainNo: '1027',
+            carLabel: '對號座',
+            viaLine: '山線',
+            originStation: '台北',
+            arrowStyle: '⇔',
+            destStation: '高雄',
+            statusText: '準點',
+            englishSubtitle: 'Tze-Chiang 1027  Taipei - Kaohsiung',
+            showTrainType: true,
+            showTrainNo: true,
+            showStatusBox: true,
+            freeLine1: '>>> 歡迎搭乘 臺灣鐵路 <<<',
+            freeLine2: 'Taipei 台北 ⇔ Kaohsiung 高雄',
+            freeAlign: 'center',
+            freeOuterBorder: false,
+            primaryColor: '#ff2222',
+            mainTextColor: '#f4f8ff',
+            accentColor: '#14f046',
+            matrixCols: 240,
+            matrixRows: 48,
+            dotSize: 74,
+            dotPitch: 5,
+            brightness: 80,
+            sharpness: 68,
+            dotShape: 'circle',
+            bezelStyle: 'stainless',
+            showUnlitGrid: true,
+            marqueeMode: 'none',
+            marqueeSpeed: 45,
+            blinkMode: 'none',
+            carouselEnabled: false,
+            carouselInterval: 2.5,
+            extraPages: [
+              { line1: 'Tze-Chiang 1027', line2: 'Taipei ⇔ Kaohsiung  On Time', color1: '#ff2222', color2: '#f4f8ff' }
+            ]
+          }
+        },
+        {
+          id: 'emu3000-reserved',
+          label: 'EMU3000 新自強',
+          sub: '對號座 · 經山線 往潮州',
+          badgeColor: '#ff2222',
+          badgeText: '新自強 131',
+          state: {
+            layoutMode: 'emu3000',
+            fontSizeMode: 'medium',
+            trainTypeSelect: '新自強',
+            customTrainType: '',
+            trainNo: '131',
+            carLabel: '對號座',
+            viaLine: '山線',
+            originStation: '南港',
+            arrowStyle: '往',
+            destStation: '潮州',
+            statusText: '準點',
+            englishSubtitle: 'EMU3000 131  Via Mountain Line to Chaozhou',
+            showTrainType: true,
+            showTrainNo: true,
+            showStatusBox: true,
+            freeLine1: '新自強 131 次 經山線 往 潮州',
+            freeLine2: 'EMU3000 131  To Chaozhou',
+            freeAlign: 'center',
+            freeOuterBorder: false,
+            primaryColor: '#ff2222',
+            mainTextColor: '#f4f8ff',
+            accentColor: '#f4f8ff',
+            matrixCols: 208,
+            matrixRows: 48,
+            dotSize: 76,
+            dotPitch: 5,
+            brightness: 80,
+            sharpness: 68,
+            dotShape: 'circle',
+            bezelStyle: 'emu3000',
+            showUnlitGrid: true,
+            marqueeMode: 'none',
+            marqueeSpeed: 45,
+            blinkMode: 'none',
+            carouselEnabled: true,
+            carouselInterval: 2.5,
+            extraPages: [
+              { line1: 'RESERVED · EMU3000 131', line2: 'Via Mountain Line → Chaozhou', color1: '#ff2222', color2: '#f4f8ff' }
+            ]
+          }
+        },
+        {
+          id: 'emu900-fast',
+          label: 'EMU900 區間快',
+          sub: '10車 · 2036次 往七堵',
+          badgeColor: '#ff8400',
+          badgeText: '區間快 2036',
+          state: {
+            layoutMode: 'emu900',
+            fontSizeMode: 'medium',
+            trainTypeSelect: '區間快車',
+            customTrainType: '',
+            trainNo: '2036',
+            carLabel: '10',
+            viaLine: '山線',
+            originStation: '彰化',
+            arrowStyle: '往',
+            destStation: '七堵',
+            statusText: '準點',
+            englishSubtitle: 'Fast Local 2036  Mountain Line to Qidu',
+            showTrainType: true,
+            showTrainNo: true,
+            showStatusBox: true,
+            freeLine1: '2036 次 區間快車 往 七堵',
+            freeLine2: 'Fast Local 2036 to Qidu',
+            freeAlign: 'center',
+            freeOuterBorder: false,
+            primaryColor: '#ff8400',
+            mainTextColor: '#f4f8ff',
+            accentColor: '#ff8400',
+            matrixCols: 240,
+            matrixRows: 52,
+            dotSize: 75,
+            dotPitch: 5,
+            brightness: 85,
+            sharpness: 68,
+            dotShape: 'circle',
+            bezelStyle: 'stainless',
+            showUnlitGrid: true,
+            marqueeMode: 'none',
+            marqueeSpeed: 45,
+            blinkMode: 'none',
+            carouselEnabled: false,
+            carouselInterval: 2.5,
+            extraPages: [
+              { line1: 'Car 10 · Fast Local 2036', line2: 'Mountain Line → Qidu', color1: '#ff8400', color2: '#f4f8ff' }
+            ]
+          }
+        },
+        {
+          id: 'chukuang-667',
+          label: '莒光號 667',
+          sub: '橘底經典 · 台北 ⇔ 台東',
+          badgeColor: '#ff8400',
+          badgeText: '莒光 667',
+          state: {
+            layoutMode: 'modern-bar',
+            fontSizeMode: 'medium',
+            trainTypeSelect: '莒光號',
+            customTrainType: '',
+            trainNo: '667',
+            carLabel: '5',
+            viaLine: '花東線',
+            originStation: '台北',
+            arrowStyle: '⇔',
+            destStation: '台東',
+            statusText: '準點',
+            englishSubtitle: 'Chu-Kuang 667  Taipei - Taitung',
+            showTrainType: true,
+            showTrainNo: true,
+            showStatusBox: true,
+            freeLine1: '莒光號 667 次 台北 ⇔ 台東',
+            freeLine2: 'Chu-Kuang Express 667',
+            freeAlign: 'center',
+            freeOuterBorder: false,
+            primaryColor: '#ff8400',
+            mainTextColor: '#f4f8ff',
+            accentColor: '#14f046',
+            matrixCols: 240,
+            matrixRows: 48,
+            dotSize: 74,
+            dotPitch: 5,
+            brightness: 80,
+            sharpness: 68,
+            dotShape: 'circle',
+            bezelStyle: 'stainless',
+            showUnlitGrid: true,
+            marqueeMode: 'none',
+            marqueeSpeed: 45,
+            blinkMode: 'none',
+            carouselEnabled: false,
+            carouselInterval: 2.5,
+            extraPages: [
+              { line1: 'Chu-Kuang 667', line2: 'Taipei ⇔ Taitung', color1: '#ff8400', color2: '#f4f8ff' }
+            ]
+          }
+        },
+        {
+          id: 'local-1217',
+          label: '區間車 1217',
+          sub: '藍綠區間 · 基隆 ⇔ 桃園',
+          badgeColor: '#2990ff',
+          badgeText: '區間 1217',
+          state: {
+            layoutMode: 'modern-bar',
+            fontSizeMode: 'medium',
+            trainTypeSelect: '區間車',
+            customTrainType: '',
+            trainNo: '1217',
+            carLabel: '3',
+            viaLine: '山線',
+            originStation: '基隆',
+            arrowStyle: '⇔',
+            destStation: '桃園',
+            statusText: '準點',
+            englishSubtitle: 'Local Train 1217  Keelung - Taoyuan',
+            showTrainType: true,
+            showTrainNo: true,
+            showStatusBox: true,
+            freeLine1: '區間車 1217 次 基隆 ⇔ 桃園',
+            freeLine2: 'Local Train 1217',
+            freeAlign: 'center',
+            freeOuterBorder: false,
+            primaryColor: '#2990ff',
+            mainTextColor: '#f4f8ff',
+            accentColor: '#14f046',
+            matrixCols: 240,
+            matrixRows: 48,
+            dotSize: 74,
+            dotPitch: 5,
+            brightness: 80,
+            sharpness: 68,
+            dotShape: 'circle',
+            bezelStyle: 'local',
+            showUnlitGrid: true,
+            marqueeMode: 'none',
+            marqueeSpeed: 45,
+            blinkMode: 'none',
+            carouselEnabled: false,
+            carouselInterval: 2.5,
+            extraPages: [
+              { line1: 'Local Train 1217', line2: 'Keelung → Taoyuan', color1: '#2990ff', color2: '#f4f8ff' }
+            ]
+          }
+        },
+        {
+          id: 'emu3000-nonreserved',
+          label: 'EMU3000 自由座',
+          sub: '自由座 · 新自強 452',
+          badgeColor: '#ff2222',
+          badgeText: '自由座 452',
+          state: {
+            layoutMode: 'emu3000',
+            fontSizeMode: 'medium',
+            trainTypeSelect: '新自強',
+            customTrainType: '',
+            trainNo: '452',
+            carLabel: '自由座',
+            viaLine: '',
+            originStation: '樹林',
+            arrowStyle: '往',
+            destStation: '台東',
+            statusText: '準點',
+            englishSubtitle: 'NON-RESERVED  EMU3000 452 to Taitung',
+            showTrainType: true,
+            showTrainNo: true,
+            showStatusBox: true,
+            freeLine1: '自由座 新自強 452 往 台東',
+            freeLine2: 'Non-Reserved Car  To Taitung',
+            freeAlign: 'center',
+            freeOuterBorder: false,
+            primaryColor: '#ff2222',
+            mainTextColor: '#f4f8ff',
+            accentColor: '#f4f8ff',
+            matrixCols: 208,
+            matrixRows: 48,
+            dotSize: 76,
+            dotPitch: 5,
+            brightness: 80,
+            sharpness: 68,
+            dotShape: 'circle',
+            bezelStyle: 'emu3000',
+            showUnlitGrid: true,
+            marqueeMode: 'none',
+            marqueeSpeed: 45,
+            blinkMode: 'none',
+            carouselEnabled: false,
+            carouselInterval: 2.5,
+            extraPages: [
+              { line1: 'NON-RESERVED  452', line2: 'For Taitung', color1: '#ff2222', color2: '#f4f8ff' }
+            ]
+          }
+        },
+        {
+          id: 'classic-tricolor',
+          label: '經典三色點陣',
+          sub: '5車 · 667 Train No',
+          badgeColor: '#14f046',
+          badgeText: '經典 667',
+          state: {
+            layoutMode: 'classic-tri',
+            fontSizeMode: 'medium',
+            trainTypeSelect: '莒光號',
+            customTrainType: '',
+            trainNo: '667',
+            carLabel: '5',
+            viaLine: '海線',
+            originStation: '彰化',
+            arrowStyle: '→',
+            destStation: '台東',
+            statusText: '準點',
+            englishSubtitle: 'Train No',
+            showTrainType: true,
+            showTrainNo: true,
+            showStatusBox: true,
+            freeLine1: '667  Train No 667',
+            freeLine2: 'Chu-Kuang Express',
+            freeAlign: 'center',
+            freeOuterBorder: false,
+            primaryColor: '#ff2222',
+            mainTextColor: '#14f046',
+            accentColor: '#ff8400',
+            matrixCols: 144,
+            matrixRows: 44,
+            dotSize: 72,
+            dotPitch: 6,
+            brightness: 90,
+            sharpness: 65,
+            dotShape: 'circle',
+            bezelStyle: 'dark',
+            showUnlitGrid: true,
+            marqueeMode: 'none',
+            marqueeSpeed: 40,
+            blinkMode: 'none',
+            carouselEnabled: true,
+            carouselInterval: 2.5,
+            extraPages: [
+              { line1: '莒光號  667 次', line2: '海線  往  台東', color1: '#14f046', color2: '#ff8400' }
+            ]
+          }
+        },
+        {
+          id: 'free-marquee',
+          label: '跑馬燈 / 緊急公告',
+          sub: '中英混合自由跑馬燈',
+          badgeColor: '#ffd900',
+          badgeText: '跑馬燈',
+          state: {
+            layoutMode: 'free-text',
+            fontSizeMode: 'large',
+            trainTypeSelect: '緊急通知',
+            customTrainType: '',
+            trainNo: '408',
+            carLabel: '1',
+            viaLine: '山線',
+            originStation: '台北',
+            arrowStyle: '⇔',
+            destStation: '高雄',
+            statusText: '準點',
+            englishSubtitle: '',
+            showTrainType: true,
+            showTrainNo: false,
+            showStatusBox: false,
+            freeLine1: '>>> 歡迎搭乘 臺灣鐵路 <<<',
+            freeLine2: 'Taipei 台北 ⇔ Kaohsiung 高雄',
+            freeAlign: 'center',
+            freeOuterBorder: true,
+            primaryColor: '#ffd900',
+            mainTextColor: '#f4f8ff',
+            accentColor: '#ff8400',
+            matrixCols: 240,
+            matrixRows: 48,
+            dotSize: 75,
+            dotPitch: 5,
+            brightness: 85,
+            sharpness: 68,
+            dotShape: 'circle',
+            bezelStyle: 'dark',
+            showUnlitGrid: true,
+            marqueeMode: 'left',
+            marqueeSpeed: 55,
+            blinkMode: 'none',
+            carouselEnabled: false,
+            carouselInterval: 3,
+            extraPages: []
+          }
+        }
+      ];
+
+      const STORAGE_KEY = 'tra_led_designer_saved_v2';
+
+      // ============================================================
+      // 2. APPLICATION STATE
+      // ============================================================
+      function cloneObj(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+      let state = cloneObj(PRESETS[0].state);
+      let activePresetId = PRESETS[0].id;
+      let isPlaying = true;
+      let animElapsedMs = 0;
+      let lastFrameTime = performance.now();
+      let rafId = null;
+      let manualPageOverride = null;
+      let isFullscreenOpen = false;
+
+      // Interactive custom pixel overlay: Map<"x,y", hexColor | null (force off)>
+      let customPixels = new Map();
+      let pixelEditMode = false;
+      let brushColor = '#ffd900';
+      let brushErasing = false;
+      let isPointerDrawing = false;
+
+      const sampleCanvas = document.createElement('canvas');
+      const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+
+      const unlitCacheCanvas = document.createElement('canvas');
+      const unlitCacheCtx = unlitCacheCanvas.getContext('2d');
+      let unlitCacheKey = '';
+
+      const ledCanvas = document.getElementById('ledCanvas');
+      const ledCtx = ledCanvas.getContext('2d');
+      const fsLedCanvas = document.getElementById('fsLedCanvas');
+      const fsLedCtx = fsLedCanvas.getContext('2d');
+
+      // ============================================================
+      // 3. DOM HELPERS & TOAST
+      // ============================================================
+      const $ = (id) => document.getElementById(id);
+
+      function showToast(msg, type = 'info') {
+        const container = $('toastContainer');
+        const el = document.createElement('div');
+        const colors = {
+          info: 'bg-slate-800/95 border-sky-500/50 text-sky-100',
+          success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-100',
+          warn: 'bg-amber-950/95 border-amber-500/60 text-amber-100'
+        };
+        el.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md ${colors[type] || colors.info}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 260);
+        }, 2500);
+      }
+
+      function getEffectiveTrainType() {
+        if (state.trainTypeSelect === '__custom__') {
+          return (state.customTrainType || '').trim() || '自強號';
+        }
+        return state.trainTypeSelect;
+      }
+
+      function getFontScale() {
+        if (state.fontSizeMode === 'small') return 0.84;
+        if (state.fontSizeMode === 'large') return 1.12;
+        return 1.0;
+      }
+
+      function escapeAttr(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      // ============================================================
+      // 4. HIGH-CLARITY LOGICAL MATRIX RENDERING
+      // ============================================================
+      function drawRoundedRect(ctx, x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.lineTo(x + w - rr, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+        ctx.lineTo(x + w, y + h - rr);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+        ctx.lineTo(x + rr, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+        ctx.lineTo(x, y + rr);
+        ctx.quadraticCurveTo(x, y, x + rr, y);
+        ctx.closePath();
+      }
+
+      function drawChamferedRect(ctx, x, y, w, h, cut) {
+        ctx.beginPath();
+        ctx.moveTo(x + cut, y);
+        ctx.lineTo(x + w - cut, y);
+        ctx.lineTo(x + w, y + cut);
+        ctx.lineTo(x + w, y + h - cut);
+        ctx.lineTo(x + w - cut, y + h);
+        ctx.lineTo(x + cut, y + h);
+        ctx.lineTo(x, y + h - cut);
+        ctx.lineTo(x, y + cut);
+        ctx.closePath();
+      }
+
+      function fitText(ctx, text, maxWidth, baseSize, weight = '800') {
+        let size = Math.max(8, baseSize * getFontScale());
+        while (size > 8) {
+          ctx.font = `${weight} ${size}px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif`;
+          if (ctx.measureText(text).width <= maxWidth) break;
+          size -= 0.5;
+        }
+        return size;
+      }
+
+      function renderLogicalPage(targetCtx, cols, rows, pageIndex, scrollOffsetPx, blinkHide) {
+        targetCtx.clearRect(0, 0, cols, rows);
+        targetCtx.fillStyle = '#000000';
+        targetCtx.fillRect(0, 0, cols, rows);
+        targetCtx.imageSmoothingEnabled = false;
+        targetCtx.textBaseline = 'middle';
+
+        if (blinkHide) return;
+
+        targetCtx.save();
+        if (scrollOffsetPx !== 0) {
+          targetCtx.translate(Math.round(scrollOffsetPx), 0);
+        }
+
+        if (pageIndex > 0 && state.extraPages[pageIndex - 1]) {
+          const pg = state.extraPages[pageIndex - 1];
+          renderFreeTextLayout(targetCtx, cols, rows, pg.line1, pg.line2, pg.color1, pg.color2, 'center', false);
+          targetCtx.restore();
+          return;
+        }
+
+        const mode = state.layoutMode;
+        if (mode === 'free-text') {
+          renderFreeTextLayout(
+            targetCtx, cols, rows,
+            state.freeLine1, state.freeLine2,
+            state.primaryColor, state.mainTextColor,
+            state.freeAlign, state.freeOuterBorder
+          );
+        } else if (mode === 'emu3000') {
+          renderEmu3000Layout(targetCtx, cols, rows);
+        } else if (mode === 'emu900') {
+          renderEmu900Layout(targetCtx, cols, rows);
+        } else if (mode === 'classic-tri') {
+          renderClassicTriLayout(targetCtx, cols, rows);
+        } else {
+          renderModernBarLayout(targetCtx, cols, rows);
+        }
+
+        targetCtx.restore();
+      }
+
+      function renderModernBarLayout(ctx, cols, rows) {
+        const pad = Math.max(2, Math.round(rows * 0.08));
+        const innerH = rows - pad * 2;
+        const trainType = getEffectiveTrainType();
+        const trainNo = (state.trainNo || '').trim();
+        const origin = (state.originStation || '').trim();
+        const dest = (state.destStation || '').trim();
+        const status = (state.statusText || '').trim();
+
+        let leftX = pad;
+        let rightX = cols - pad;
+
+        // Left solid badge (e.g., 新自強號 / 1027)
+        if (state.showTrainType || state.showTrainNo) {
+          const badgeW = Math.round(cols * 0.27);
+          ctx.fillStyle = state.primaryColor;
+          drawRoundedRect(ctx, leftX, pad, badgeW, innerH, Math.max(3, Math.round(rows * 0.12)));
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          const cx = leftX + badgeW / 2;
+
+          if (state.showTrainType && state.showTrainNo && trainNo) {
+            fitText(ctx, trainType, badgeW - 6, Math.round(innerH * 0.44), '800');
+            ctx.fillText(trainType, cx, pad + innerH * 0.29);
+            fitText(ctx, trainNo, badgeW - 6, Math.round(innerH * 0.44), '800');
+            ctx.fillText(trainNo, cx, pad + innerH * 0.75);
+          } else {
+            const label = state.showTrainType ? trainType : trainNo;
+            fitText(ctx, label, badgeW - 6, Math.round(innerH * 0.58), '800');
+            ctx.fillText(label, cx, pad + innerH * 0.53);
+          }
+          leftX += badgeW + Math.max(4, Math.round(cols * 0.025));
+        }
+
+        // Right outlined status box (e.g., 準點)
+        if (state.showStatusBox && status) {
+          const boxW = Math.round(cols * 0.21);
+          const bx = rightX - boxW;
+          ctx.strokeStyle = state.accentColor;
+          ctx.lineWidth = Math.max(2, Math.round(rows * 0.05));
+          drawRoundedRect(ctx, bx + 1, pad + 1, boxW - 2, innerH - 2, Math.max(3, Math.round(rows * 0.12)));
+          ctx.stroke();
+
+          ctx.fillStyle = state.accentColor;
+          ctx.textAlign = 'center';
+          fitText(ctx, status, boxW - 8, Math.round(innerH * 0.62), '800');
+          ctx.fillText(status, bx + boxW / 2, pad + innerH * 0.53);
+          rightX = bx - Math.max(4, Math.round(cols * 0.025));
+        }
+
+        // Center Origin <-> Destination
+        const midW = Math.max(24, rightX - leftX);
+        const midCx = leftX + midW / 2;
+        const routeStr = (origin && dest) ? `${origin} ${state.arrowStyle} ${dest}` : (origin || dest || '');
+        ctx.fillStyle = state.mainTextColor;
+        ctx.textAlign = 'center';
+        fitText(ctx, routeStr, midW - 4, Math.round(innerH * 0.68), '800');
+        ctx.fillText(routeStr, midCx, pad + innerH * 0.53);
+      }
+
+      function renderEmu3000Layout(ctx, cols, rows) {
+        const pad = 2;
+        const topH = Math.round(rows * 0.46);
+        const botY = topH + 2;
+        const botH = rows - botY - 1;
+
+        const carLabel = (state.carLabel || '對號座').trim();
+        const trainType = getEffectiveTrainType();
+        const trainNo = (state.trainNo || '').trim();
+        const via = (state.viaLine || '').trim();
+        const dest = (state.destStation || '').trim();
+
+        const leftW = Math.round(cols * 0.36);
+        ctx.fillStyle = '#f4f8ff';
+        ctx.fillRect(pad, pad, leftW, topH);
+        ctx.fillStyle = '#000000';
+        ctx.textAlign = 'center';
+        fitText(ctx, carLabel, leftW - 6, Math.round(topH * 0.78), '800');
+        ctx.fillText(carLabel, pad + leftW / 2, pad + topH * 0.54);
+
+        const rightX = pad + leftW + 3;
+        const rightW = cols - rightX - pad;
+        ctx.fillStyle = state.primaryColor;
+        ctx.fillRect(rightX, pad, rightW, topH);
+
+        const topRightStr = [
+          state.showTrainType ? trainType : '',
+          state.showTrainNo ? trainNo : ''
+        ].filter(Boolean).join(' ');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        fitText(ctx, topRightStr || '新自強', rightW - 6, Math.round(topH * 0.78), '800');
+        ctx.fillText(topRightStr || '新自強', rightX + rightW / 2, pad + topH * 0.54);
+
+        ctx.fillStyle = state.mainTextColor;
+        const botCy = botY + botH * 0.54;
+        if (via) {
+          ctx.textAlign = 'left';
+          const viaText = `經 ${via}`;
+          fitText(ctx, viaText, cols * 0.46, Math.round(botH * 0.84), '800');
+          ctx.fillText(viaText, pad + 4, botCy);
+
+          ctx.textAlign = 'right';
+          const destText = `往 ${dest}`;
+          fitText(ctx, destText, cols * 0.48, Math.round(botH * 0.84), '800');
+          ctx.fillText(destText, cols - pad - 4, botCy);
+        } else {
+          ctx.textAlign = 'right';
+          const destText = `往 ${dest}`;
+          fitText(ctx, destText, cols * 0.72, Math.round(botH * 0.88), '800');
+          ctx.fillText(destText, cols - pad - 8, botCy);
+        }
+      }
+
+      function renderEmu900Layout(ctx, cols, rows) {
+        const pad = 2;
+        const innerH = rows - pad * 2;
+        const carBoxW = Math.round(innerH * 0.92);
+        const cut = Math.max(4, Math.round(carBoxW * 0.2));
+        const carNum = (state.carLabel || '10').replace(/[^\dA-Za-z]/g, '') || '10';
+
+        ctx.fillStyle = state.accentColor;
+        drawChamferedRect(ctx, pad, pad, carBoxW, innerH, cut);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(2, Math.round(rows * 0.045));
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        fitText(ctx, carNum, carBoxW - 8, Math.round(innerH * 0.68), '900');
+        ctx.fillText(carNum, pad + carBoxW / 2, pad + innerH * 0.54);
+
+        const rx = pad + carBoxW + Math.max(5, Math.round(cols * 0.025));
+        const rw = cols - rx - pad;
+        const topH = Math.round(innerH * 0.46);
+        const botY = pad + topH + 3;
+        const botH = innerH - topH - 3;
+
+        const badgeW = Math.round(rw * 0.52);
+        const badgeX = cols - pad - badgeW;
+        if (state.showTrainType) {
+          ctx.fillStyle = state.primaryColor;
+          ctx.fillRect(badgeX, pad, badgeW, topH);
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          const tt = getEffectiveTrainType();
+          fitText(ctx, tt, badgeW - 6, Math.round(topH * 0.80), '800');
+          ctx.fillText(tt, badgeX + badgeW / 2, pad + topH * 0.54);
+        }
+
+        if (state.showTrainNo) {
+          const noAreaW = badgeX - rx - 4;
+          ctx.fillStyle = state.mainTextColor;
+          ctx.textAlign = 'center';
+          const noStr = `${state.trainNo} 次`;
+          fitText(ctx, noStr, noAreaW, Math.round(topH * 0.76), '800');
+          ctx.fillText(noStr, rx + noAreaW / 2, pad + topH * 0.54);
+        }
+
+        const botCy = botY + botH * 0.54;
+        const via = (state.viaLine || '').trim();
+        const dest = (state.destStation || '').trim();
+
+        let cursorX = rx + 3;
+        if (via) {
+          ctx.fillStyle = state.mainTextColor;
+          ctx.textAlign = 'left';
+          fitText(ctx, via, rw * 0.34, Math.round(botH * 0.78), '800');
+          ctx.fillText(via, cursorX, botCy);
+          cursorX += ctx.measureText(via).width + 6;
+        }
+
+        ctx.fillStyle = state.accentColor;
+        ctx.textAlign = 'left';
+        fitText(ctx, '往', rw * 0.16, Math.round(botH * 0.78), '800');
+        ctx.fillText('往', cursorX, botCy);
+        cursorX += ctx.measureText('往').width + 8;
+
+        ctx.fillStyle = state.mainTextColor;
+        ctx.textAlign = 'center';
+        const remW = Math.max(20, cols - pad - cursorX);
+        fitText(ctx, dest, remW - 4, Math.round(botH * 0.90), '800');
+        ctx.fillText(dest, cursorX + remW / 2, botCy);
+      }
+
+      function renderClassicTriLayout(ctx, cols, rows) {
+        const pad = 2;
+        const carNum = (state.carLabel || '5').slice(0, 3);
+        const leftW = Math.round(cols * 0.22);
+
+        ctx.fillStyle = state.primaryColor;
+        ctx.textAlign = 'center';
+        fitText(ctx, carNum, leftW - 3, Math.round(rows * 0.56), '800');
+        ctx.fillText(carNum, pad + leftW / 2, rows * 0.56);
+
+        const rx = pad + leftW + 4;
+        const rw = cols - rx - pad;
+        const topStr = state.showTrainNo ? (state.trainNo || '667') : getEffectiveTrainType();
+
+        ctx.fillStyle = state.mainTextColor;
+        ctx.textAlign = 'center';
+        fitText(ctx, topStr, rw - 6, Math.round(rows * 0.44), '800');
+        ctx.fillText(topStr, rx + rw / 2, rows * 0.26);
+
+        const sub1 = (state.englishSubtitle || 'Train No').trim();
+        const sub2 = state.trainNo || '667';
+        ctx.fillStyle = state.accentColor;
+        ctx.textAlign = 'left';
+        fitText(ctx, sub1, rw - 6, Math.round(rows * 0.28), '800');
+        ctx.fillText(sub1, rx + 3, rows * 0.60);
+
+        fitText(ctx, sub2, rw - 6, Math.round(rows * 0.28), '800');
+        ctx.fillText(sub2, rx + 3, rows * 0.86);
+      }
+
+      function renderFreeTextLayout(ctx, cols, rows, line1, line2, color1, color2, align, outerBorder) {
+        const pad = outerBorder ? 4 : 2;
+        if (outerBorder) {
+          ctx.strokeStyle = state.accentColor;
+          ctx.lineWidth = Math.max(1.5, Math.round(rows * 0.04));
+          drawRoundedRect(ctx, 1.5, 1.5, cols - 3, rows - 3, 4);
+          ctx.stroke();
+        }
+
+        const t1 = (line1 || '').trim();
+        const t2 = (line2 || '').trim();
+        const textX = align === 'left' ? pad + 4 : cols / 2;
+        ctx.textAlign = align === 'left' ? 'left' : 'center';
+        const maxW = state.marqueeMode === 'none' ? cols - pad * 2 - 4 : 9999;
+
+        if (t1 && t2) {
+          ctx.fillStyle = color1;
+          fitText(ctx, t1, maxW, Math.round((rows - pad * 2) * 0.44), '800');
+          ctx.fillText(t1, textX, pad + (rows - pad * 2) * 0.28);
+
+          ctx.fillStyle = color2;
+          fitText(ctx, t2, maxW, Math.round((rows - pad * 2) * 0.42), '800');
+          ctx.fillText(t2, textX, pad + (rows - pad * 2) * 0.74);
+        } else {
+          const single = t1 || t2 || '臺鐵 LED 顯示器';
+          ctx.fillStyle = t1 ? color1 : color2;
+          fitText(ctx, single, maxW, Math.round((rows - pad * 2) * 0.70), '800');
+          ctx.fillText(single, textX, rows * 0.52);
+        }
+      }
+
+      // ============================================================
+      // 5. CRISP PHYSICAL LED DOT-MATRIX RENDERER
+      // ============================================================
+      function ensureUnlitCache(cols, rows, pitch, dotRadius, shape, showGrid) {
+        const key = `${cols}_${rows}_${pitch}_${dotRadius.toFixed(2)}_${shape}_${showGrid}`;
+        if (unlitCacheKey === key) return;
+        unlitCacheKey = key;
+
+        const padPx = pitch;
+        const w = cols * pitch + padPx * 2;
+        const h = rows * pitch + padPx * 2;
+        unlitCacheCanvas.width = w;
+        unlitCacheCanvas.height = h;
+
+        unlitCacheCtx.fillStyle = '#030406';
+        unlitCacheCtx.fillRect(0, 0, w, h);
+
+        if (!showGrid) return;
+
+        unlitCacheCtx.fillStyle = '#13171e';
+        for (let y = 0; y < rows; y++) {
+          const cy = padPx + y * pitch + pitch * 0.5;
+          for (let x = 0; x < cols; x++) {
+            const cx = padPx + x * pitch + pitch * 0.5;
+            if (shape === 'square') {
+              const s = dotRadius * 1.85;
+              unlitCacheCtx.fillRect(cx - s / 2, cy - s / 2, s, s);
+            } else {
+              unlitCacheCtx.beginPath();
+              unlitCacheCtx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
+              unlitCacheCtx.fill();
+            }
+          }
+        }
+      }
+
+      function hexToRgbTuple(hex) {
+        const h = hex.replace('#', '');
+        const n = parseInt(h, 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+
+      function renderLedFrame(targetCanvas, targetCtx, elapsedMs, updateStats = true) {
+        const cols = state.matrixCols;
+        const rows = state.matrixRows;
+        const pitch = state.dotPitch;
+        const dotRadius = (pitch * 0.5) * (state.dotSize / 100);
+        const padPx = pitch;
+        const outW = cols * pitch + padPx * 2;
+        const outH = rows * pitch + padPx * 2;
+
+        if (targetCanvas.width !== outW || targetCanvas.height !== outH) {
+          targetCanvas.width = outW;
+          targetCanvas.height = outH;
+        }
+        if (sampleCanvas.width !== cols || sampleCanvas.height !== rows) {
+          sampleCanvas.width = cols;
+          sampleCanvas.height = rows;
+        }
+
+        const totalPages = state.carouselEnabled ? 1 + state.extraPages.length : 1;
+        let currentPage = 0;
+        if (manualPageOverride !== null && manualPageOverride < totalPages) {
+          currentPage = manualPageOverride;
+        } else if (totalPages > 1) {
+          const intervalMs = state.carouselInterval * 1000;
+          currentPage = Math.floor(elapsedMs / intervalMs) % totalPages;
+        }
+
+        let scrollOffset = 0;
+        if (state.marqueeMode !== 'none') {
+          const speedColsPerSec = state.marqueeSpeed;
+          const span = cols * 2;
+          const raw = ((elapsedMs / 1000) * speedColsPerSec) % span;
+          scrollOffset = state.marqueeMode === 'left' ? (cols - raw) : (raw - cols);
+        }
+
+        let blinkHide = false;
+        if (state.blinkMode !== 'none') {
+          const periodMap = { slow: 1100, medium: 650, fast: 340 };
+          const period = periodMap[state.blinkMode] || 650;
+          blinkHide = (elapsedMs % period) > (period * 0.62);
+        }
+
+        // 1) Draw logical layout to offscreen matrix
+        renderLogicalPage(sampleCtx, cols, rows, currentPage, scrollOffset, blinkHide);
+        const imgData = sampleCtx.getImageData(0, 0, cols, rows).data;
+
+        // 2) Blit cached black panel + unlit LED grid
+        ensureUnlitCache(cols, rows, pitch, dotRadius, state.dotShape, state.showUnlitGrid);
+        targetCtx.drawImage(unlitCacheCanvas, 0, 0);
+
+        // Sharpness threshold eliminates muddy anti-aliased fringe pixels!
+        // Higher sharpness => higher luma threshold => razor-sharp Chinese strokes
+        const lumaThreshold = Math.round(28 + (state.sharpness / 100) * 85);
+        const glowFactor = state.brightness / 100;
+        // Tighter, cleaner halo so adjacent strokes never bleed into a blur
+        const glowRadius = dotRadius * (1.2 + glowFactor * 0.62);
+        const haloAlpha = Math.min(0.24, 0.095 * glowFactor);
+        const brightBoost = Math.min(1.22, 0.88 + glowFactor * 0.30);
+
+        // Collect lit pixels once for fast two-pass rendering
+        const litPixels = [];
+        const hasCustom = customPixels.size > 0;
+
+        for (let y = 0; y < rows; y++) {
+          const rowOff = y * cols * 4;
+          for (let x = 0; x < cols; x++) {
+            let r, g, b;
+            let forceLit = false;
+
+            if (hasCustom) {
+              const key = `${x},${y}`;
+              if (customPixels.has(key)) {
+                const val = customPixels.get(key);
+                if (val === null) continue; // erased pixel
+                [r, g, b] = hexToRgbTuple(val);
+                forceLit = true;
+              }
+            }
+
+            if (!forceLit) {
+              const idx = rowOff + x * 4;
+              r = imgData[idx];
+              g = imgData[idx + 1];
+              b = imgData[idx + 2];
+              const luma = r * 0.299 + g * 0.587 + b * 0.114;
+              if (luma < lumaThreshold) continue;
+
+              // Boost white text pixels inside colored badges so they stand out cleanly
+              const minC = Math.min(r, g, b);
+              const maxC = Math.max(r, g, b);
+              if (minC > 135 && maxC > 190) {
+                r = 250; g = 252; b = 255;
+              }
+            }
+
+            litPixels.push(x, y, r, g, b);
+          }
+        }
+
+        // Pass A: Controlled crisp LED bloom
+        if (glowFactor > 0.25) {
+          targetCtx.save();
+          targetCtx.globalCompositeOperation = 'lighter';
+          for (let i = 0; i < litPixels.length; i += 5) {
+            const cx = padPx + litPixels[i] * pitch + pitch * 0.5;
+            const cy = padPx + litPixels[i + 1] * pitch + pitch * 0.5;
+            targetCtx.fillStyle = `rgba(${litPixels[i + 2]},${litPixels[i + 3]},${litPixels[i + 4]},${haloAlpha.toFixed(3)})`;
+            targetCtx.beginPath();
+            targetCtx.arc(cx, cy, glowRadius, 0, Math.PI * 2);
+            targetCtx.fill();
+          }
+          targetCtx.restore();
+        }
+
+        // Pass B: Razor-sharp LED diode body + tiny hot core
+        for (let i = 0; i < litPixels.length; i += 5) {
+          const cx = padPx + litPixels[i] * pitch + pitch * 0.5;
+          const cy = padPx + litPixels[i + 1] * pitch + pitch * 0.5;
+          const rr = Math.min(255, Math.round(litPixels[i + 2] * brightBoost));
+          const gg = Math.min(255, Math.round(litPixels[i + 3] * brightBoost));
+          const bb = Math.min(255, Math.round(litPixels[i + 4] * brightBoost));
+
+          targetCtx.fillStyle = `rgb(${rr},${gg},${bb})`;
+          if (state.dotShape === 'square') {
+            const s = dotRadius * 1.85;
+            targetCtx.fillRect(cx - s / 2, cy - s / 2, s, s);
+          } else {
+            targetCtx.beginPath();
+            targetCtx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
+            targetCtx.fill();
+          }
+
+          if (pitch >= 4 && glowFactor >= 0.45) {
+            targetCtx.fillStyle = `rgba(255,255,255,${Math.min(0.55, 0.24 * glowFactor).toFixed(2)})`;
+            targetCtx.beginPath();
+            targetCtx.arc(cx - dotRadius * 0.14, cy - dotRadius * 0.14, Math.max(0.6, dotRadius * 0.36), 0, Math.PI * 2);
+            targetCtx.fill();
+          }
+        }
+
+        const litCount = litPixels.length / 5;
+        if (updateStats) {
+          $('statTotalDots').textContent = `${(cols * rows).toLocaleString()} 顆`;
+          $('statLitDots').textContent = `${litCount.toLocaleString()} 顆`;
+          $('statCanvasSize').textContent = `${outW} × ${outH}`;
+          $('activeMatrixBadge').textContent = `${cols} × ${rows} LED`;
+          $('ratioReadout').textContent = `${(cols / rows).toFixed(1)} : 1`;
+
+          const effects = [];
+          if (state.marqueeMode === 'left') effects.push('左捲跑馬燈');
+          if (state.marqueeMode === 'right') effects.push('右捲跑馬燈');
+          if (state.blinkMode !== 'none') effects.push('閃爍');
+          if (totalPages > 1) effects.push(`${totalPages}頁輪播`);
+          if (customPixels.size > 0) effects.push(`手繪${customPixels.size}點`);
+          $('statEffects').textContent = effects.length ? effects.join(' · ') : '靜止顯示';
+
+          const badge = $('pageStatusBadge');
+          const fsBadge = $('fsPageBadge');
+          if (totalPages > 1) {
+            badge.classList.remove('hidden');
+            badge.textContent = `第 ${currentPage + 1} / ${totalPages} 頁`;
+            fsBadge.classList.remove('hidden');
+            fsBadge.textContent = `第 ${currentPage + 1} / ${totalPages} 頁`;
+          } else {
+            badge.classList.add('hidden');
+            fsBadge.classList.add('hidden');
+          }
+        }
+      }
+
+      // ============================================================
+      // 6. ANIMATION LOOP (MAIN + FULLSCREEN)
+      // ============================================================
+      function tick(now) {
+        const dt = now - lastFrameTime;
+        lastFrameTime = now;
+        if (isPlaying) {
+          animElapsedMs += dt;
+        }
+        renderLedFrame(ledCanvas, ledCtx, animElapsedMs, true);
+        if (isFullscreenOpen) {
+          if (fsLedCanvas.width !== ledCanvas.width || fsLedCanvas.height !== ledCanvas.height) {
+            fsLedCanvas.width = ledCanvas.width;
+            fsLedCanvas.height = ledCanvas.height;
+          }
+          fsLedCtx.drawImage(ledCanvas, 0, 0);
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function startLoop() {
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        lastFrameTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // ============================================================
+      // 7. PURE JS GIF89a + LZW ENCODER
+      // ============================================================
+      function buildFixedPalette() {
+        const pal = new Uint8Array(256 * 3);
+        let p = 0;
+        for (let r = 0; r < 6; r++) {
+          for (let g = 0; g < 6; g++) {
+            for (let b = 0; b < 6; b++) {
+              pal[p++] = r * 51;
+              pal[p++] = g * 51;
+              pal[p++] = b * 51;
+            }
+          }
+        }
+        for (let i = 0; i < 40; i++) {
+          const v = Math.round((i / 39) * 255);
+          pal[p++] = v; pal[p++] = v; pal[p++] = v;
+        }
+        return pal;
+      }
+
+      function rgbaToPaletteIndices(rgba, width, height) {
+        const n = width * height;
+        const out = new Uint8Array(n);
+        for (let i = 0, j = 0; i < n; i++, j += 4) {
+          const r = rgba[j], g = rgba[j + 1], b = rgba[j + 2];
+          const max = r > g ? (r > b ? r : b) : (g > b ? g : b);
+          const min = r < g ? (r < b ? r : b) : (g < b ? g : b);
+          if (max - min < 16) {
+            out[i] = 216 + Math.round(((r + g + b) / 765) * 39);
+          } else {
+            out[i] = Math.round(r / 51) * 36 + Math.round(g / 51) * 6 + Math.round(b / 51);
+          }
+        }
+        return out;
+      }
+
+      function lzwEncode(indices, minCodeSize) {
+        const clearCode = 1 << minCodeSize;
+        const eoiCode = clearCode + 1;
+        const out = [];
+        let bitBuf = 0, bitCnt = 0;
+
+        function writeCode(code, size) {
+          bitBuf |= (code << bitCnt);
+          bitCnt += size;
+          while (bitCnt >= 8) {
+            out.push(bitBuf & 0xff);
+            bitBuf >>= 8;
+            bitCnt -= 8;
+          }
+        }
+
+        let codeSize = minCodeSize + 1;
+        let nextCode = eoiCode + 1;
+        let dict = new Map();
+
+        writeCode(clearCode, codeSize);
+        let prefix = indices[0];
+
+        for (let i = 1; i < indices.length; i++) {
+          const k = indices[i];
+          const key = (prefix << 8) | k;
+          const found = dict.get(key);
+          if (found !== undefined) {
+            prefix = found;
+          } else {
+            writeCode(prefix, codeSize);
+            if (nextCode < 4096) {
+              dict.set(key, nextCode++);
+              if (nextCode > (1 << codeSize) && codeSize < 12) codeSize++;
+            } else {
+              writeCode(clearCode, codeSize);
+              dict = new Map();
+              codeSize = minCodeSize + 1;
+              nextCode = eoiCode + 1;
+            }
+            prefix = k;
+          }
+        }
+        writeCode(prefix, codeSize);
+        writeCode(eoiCode, codeSize);
+        if (bitCnt > 0) out.push(bitBuf & 0xff);
+        return out;
+      }
+
+      function encodeGif89a(frames, width, height, delayCs) {
+        const palette = buildFixedPalette();
+        const bytes = [];
+        const pushBytes = (arr) => { for (let i = 0; i < arr.length; i++) bytes.push(arr[i]); };
+        const pushU16 = (v) => { bytes.push(v & 0xff, (v >> 8) & 0xff); };
+
+        pushBytes([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
+        pushU16(width); pushU16(height);
+        bytes.push(0xf7, 0x00, 0x00);
+        pushBytes(palette);
+        pushBytes([
+          0x21, 0xff, 0x0b,
+          0x4e, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45, 0x32, 0x2e, 0x30,
+          0x03, 0x01, 0x00, 0x00, 0x00
+        ]);
+
+        for (let f = 0; f < frames.length; f++) {
+          bytes.push(0x21, 0xf9, 0x04, 0x04);
+          pushU16(delayCs);
+          bytes.push(0x00, 0x00);
+
+          bytes.push(0x2c);
+          pushU16(0); pushU16(0); pushU16(width); pushU16(height);
+          bytes.push(0x00);
+
+          const minCodeSize = 8;
+          bytes.push(minCodeSize);
+          const lzw = lzwEncode(frames[f], minCodeSize);
+          for (let pos = 0; pos < lzw.length; pos += 255) {
+            const chunkLen = Math.min(255, lzw.length - pos);
+            bytes.push(chunkLen);
+            for (let k = 0; k < chunkLen; k++) bytes.push(lzw[pos + k]);
+          }
+          bytes.push(0x00);
+        }
+        bytes.push(0x3b);
+        return new Uint8Array(bytes);
+      }
+
+      // ============================================================
+      // 8. EXPORT PNG & GIF
+      // ============================================================
+      function triggerDownload(blobOrUrl, filename) {
+        const a = document.createElement('a');
+        a.href = typeof blobOrUrl === 'string' ? blobOrUrl : URL.createObjectURL(blobOrUrl);
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (typeof blobOrUrl !== 'string') setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }
+
+      function exportPng() {
+        const dataUrl = ledCanvas.toDataURL('image/png');
+        triggerDownload(dataUrl, `TRA_LED_${state.trainNo || 'custom'}_${Date.now()}.png`);
+        showToast('已匯出高清晰 PNG 圖片', 'success');
+      }
+
+      async function exportGif() {
+        const wrap = $('gifProgressWrap');
+        const bar = $('gifProgressBar');
+        const pct = $('gifProgressPct');
+        const label = $('gifProgressLabel');
+        wrap.classList.remove('hidden');
+        bar.style.width = '5%';
+        pct.textContent = '5%';
+        label.textContent = '準備錄製 LED 動畫影格...';
+
+        const maxGifW = 760;
+        const srcW = ledCanvas.width;
+        const srcH = ledCanvas.height;
+        const scale = srcW > maxGifW ? maxGifW / srcW : 1;
+        const gifW = Math.max(80, Math.round(srcW * scale));
+        const gifH = Math.max(24, Math.round(srcH * scale));
+
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = srcW; tempCanvas.height = srcH;
+        const tempCtx = tempCanvas.getContext('2d');
+
+        const scaledCanvas = document.createElement('canvas');
+        scaledCanvas.width = gifW; scaledCanvas.height = gifH;
+        const scaledCtx = scaledCanvas.getContext('2d', { willReadFrequently: true });
+
+        const totalPages = state.carouselEnabled ? 1 + state.extraPages.length : 1;
+        let durationMs = 2400;
+        let fps = 12;
+
+        if (state.marqueeMode !== 'none') {
+          const cycleSec = (state.matrixCols * 2) / state.marqueeSpeed;
+          durationMs = Math.min(6000, Math.max(2000, cycleSec * 1000));
+          fps = 14;
+        } else if (totalPages > 1) {
+          durationMs = Math.min(8000, totalPages * state.carouselInterval * 1000);
+          fps = state.blinkMode !== 'none' ? 10 : 5;
+        } else if (state.blinkMode !== 'none') {
+          durationMs = 1400;
+          fps = 10;
+        } else {
+          durationMs = 1200;
+          fps = 5;
+        }
+
+        const frameCount = Math.max(4, Math.min(48, Math.round((durationMs / 1000) * fps)));
+        const stepMs = durationMs / frameCount;
+        const delayCs = Math.max(4, Math.round(stepMs / 10));
+        const frames = [];
+
+        const prevOverride = manualPageOverride;
+        manualPageOverride = null;
+
+        try {
+          for (let i = 0; i < frameCount; i++) {
+            renderLedFrame(tempCanvas, tempCtx, i * stepMs, false);
+            scaledCtx.drawImage(tempCanvas, 0, 0, gifW, gifH);
+            const rgba = scaledCtx.getImageData(0, 0, gifW, gifH).data;
+            frames.push(rgbaToPaletteIndices(rgba, gifW, gifH));
+
+            const progress = Math.round(((i + 1) / frameCount) * 80);
+            bar.style.width = `${progress}%`;
+            pct.textContent = `${progress}%`;
+            label.textContent = `正在擷取影格 (${i + 1}/${frameCount})...`;
+            await new Promise(r => setTimeout(r, 0));
+          }
+
+          label.textContent = '正在進行 GIF89a LZW 壓縮編碼...';
+          bar.style.width = '92%';
+          pct.textContent = '92%';
+          await new Promise(r => setTimeout(r, 15));
+
+          const gifBytes = encodeGif89a(frames, gifW, gifH, delayCs);
+          triggerDownload(new Blob([gifBytes], { type: 'image/gif' }), `TRA_LED_${state.trainNo || 'anim'}_${Date.now()}.gif`);
+
+          bar.style.width = '100%';
+          pct.textContent = '100%';
+          label.textContent = `完成！已輸出 ${frameCount} 格動畫 (${(gifBytes.length / 1024).toFixed(1)} KB)`;
+          showToast(`GIF 動態圖匯出成功（${frameCount} 格）`, 'success');
+          setTimeout(() => wrap.classList.add('hidden'), 2200);
+        } catch (err) {
+          label.textContent = 'GIF 匯出失敗，請再試一次';
+          showToast('GIF 匯出時發生錯誤', 'warn');
+        } finally {
+          manualPageOverride = prevOverride;
+        }
+      }
+
+      // ============================================================
+      // 9. INTERACTIVE PIXEL DOT-MATRIX EDITOR
+      // ============================================================
+      function paintCanvasAtEvent(e) {
+        if (!pixelEditMode) return;
+        const rect = ledCanvas.getBoundingClientRect();
+        const scaleX = ledCanvas.width / rect.width;
+        const scaleY = ledCanvas.height / rect.height;
+        const px = (e.clientX - rect.left) * scaleX;
+        const py = (e.clientY - rect.top) * scaleY;
+        const pitch = state.dotPitch;
+        const col = Math.floor((px - pitch) / pitch);
+        const row = Math.floor((py - pitch) / pitch);
+        if (col < 0 || col >= state.matrixCols || row < 0 || row >= state.matrixRows) return;
+
+        const key = `${col},${row}`;
+        if (brushErasing) {
+          customPixels.set(key, null);
+        } else {
+          customPixels.set(key, brushColor);
+        }
+      }
+
+      function renderBrushColors() {
+        const wrap = $('brushColorGroup');
+        wrap.innerHTML = '';
+        LED_PALETTE.forEach((c) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.title = `畫筆：${c.name}色`;
+          btn.className = `color-dot ${!brushErasing && brushColor === c.hex ? 'selected' : ''}`;
+          btn.style.backgroundColor = c.hex;
+          btn.style.color = c.hex;
+          btn.addEventListener('click', () => {
+            brushColor = c.hex;
+            brushErasing = false;
+            $('btnBrushErase').classList.remove('border-sky-400', 'text-sky-300');
+            renderBrushColors();
+          });
+          wrap.appendChild(btn);
+        });
+      }
+
+      // ============================================================
+      // 10. FULLSCREEN TRAIN SIDE SHOWCASE
+      // ============================================================
+      function applyLiveryClass(el, decoEl, livery) {
+        el.classList.remove('train-body-stainless', 'train-body-emu3000', 'train-body-local', 'train-body-dark');
+        if (livery === 'emu3000') {
+          el.classList.add('train-body-emu3000');
+          if (decoEl) decoEl.innerHTML = `<span class="text-slate-700">EMU3000 · 新自強號</span><span class="text-slate-700">TAIWAN RAILWAYS</span>`;
+        } else if (livery === 'local') {
+          el.classList.add('train-body-local');
+          if (decoEl) decoEl.innerHTML = `<span class="text-slate-800">TRA LOCAL · 區間車系列</span><span class="text-slate-800">SIDE DESTINATION LED</span>`;
+        } else if (livery === 'dark') {
+          el.classList.add('train-body-dark');
+          if (decoEl) decoEl.innerHTML = `<span class="text-slate-400">NIGHT MODE · 夜間高對比</span><span class="text-slate-400">LED MATRIX PANEL</span>`;
+        } else {
+          el.classList.add('train-body-stainless');
+          if (decoEl) decoEl.innerHTML = `<span class="text-slate-900">TAIWAN RAILWAYS · 臺鐵公司</span><span class="text-slate-900">SIDE DESTINATION LED</span>`;
+        }
+      }
+
+      function openFullscreen() {
+        isFullscreenOpen = true;
+        const overlay = $('fullscreenOverlay');
+        overlay.classList.remove('hidden');
+        $('fsLiverySelect').value = state.bezelStyle;
+        applyLiveryClass(overlay, $('fsTrainDeco'), state.bezelStyle);
+        $('fsBtnPlay').textContent = isPlaying ? '暫停' : '播放';
+        try {
+          if (document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          }
+        } catch (e) {}
+      }
+
+      function closeFullscreen() {
+        isFullscreenOpen = false;
+        $('fullscreenOverlay').classList.add('hidden');
+        try {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+        } catch (e) {}
+      }
+
+      // ============================================================
+      // 11. UI RENDERING & SYNC
+      // ============================================================
+      function renderPresetCards() {
+        const wrap = $('presetButtons');
+        wrap.innerHTML = '';
+        PRESETS.forEach((p) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `preset-card text-left p-2.5 rounded-xl border border-slate-800 bg-[#080e1c] flex flex-col gap-1.5 ${activePresetId === p.id ? 'active' : ''}`;
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-1.5 w-full">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold text-black shrink-0" style="background:${p.badgeColor}">${escapeAttr(p.badgeText)}</span>
+              <span class="text-[10px] font-mono text-slate-400">${p.state.matrixCols}×${p.state.matrixRows}</span>
+            </div>
+            <div class="text-xs font-semibold text-slate-100 truncate w-full">${escapeAttr(p.label)}</div>
+            <div class="text-[10px] text-slate-400 truncate w-full">${escapeAttr(p.sub)}</div>
+          `;
+          card.addEventListener('click', () => {
+            state = cloneObj(p.state);
+            activePresetId = p.id;
+            manualPageOverride = null;
+            customPixels.clear();
+            animElapsedMs = 0;
+            syncUIFromState();
+            showToast(`已套用「${p.label}」範本`, 'info');
+          });
+          wrap.appendChild(card);
+        });
+      }
+
+      function renderColorPickers() {
+        document.querySelectorAll('[data-color-group]').forEach((groupEl) => {
+          const prop = groupEl.getAttribute('data-color-group');
+          groupEl.innerHTML = '';
+          LED_PALETTE.forEach((c) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.title = `${c.name}色 LED`;
+            btn.className = `color-dot ${state[prop] === c.hex ? 'selected' : ''}`;
+            btn.style.backgroundColor = c.hex;
+            btn.style.color = c.hex;
+            btn.addEventListener('click', () => {
+              state[prop] = c.hex;
+              activePresetId = null;
+              renderColorPickers();
+              renderPresetCards();
+            });
+            groupEl.appendChild(btn);
+          });
+        });
+      }
+
+      function renderSymbolBar() {
+        const bar = $('symbolBar');
+        bar.innerHTML = '';
+        QUICK_SYMBOLS.forEach((sym) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-sky-300 border border-slate-700 font-mono transition';
+          btn.textContent = sym;
+          btn.addEventListener('click', () => {
+            const input = $('freeLine1');
+            input.value = (input.value || '') + sym;
+            state.freeLine1 = input.value;
+          });
+          bar.appendChild(btn);
+        });
+      }
+
+      function renderCarouselPages() {
+        const list = $('carouselPageList');
+        list.innerHTML = '';
+        if (!state.extraPages.length) {
+          list.innerHTML = `<div class="text-xs text-slate-500 bg-[#080e1c] border border-dashed border-slate-700 rounded-lg p-3 text-center">尚無額外輪播頁，點擊「新增頁面」即可建立中英文或公告輪播</div>`;
+          return;
+        }
+        state.extraPages.forEach((pg, idx) => {
+          const card = document.createElement('div');
+          card.className = 'bg-[#080e1c] border border-slate-700/80 rounded-lg p-2.5 space-y-2';
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-sky-400">第 ${idx + 2} 頁</span>
+              <button type="button" data-del-page="${idx}" class="text-[11px] text-rose-400 hover:text-rose-300">刪除</button>
+            </div>
+            <input type="text" data-pg-field="line1" data-pg-idx="${idx}" value="${escapeAttr(pg.line1)}" placeholder="第一行文字" class="w-full bg-[#121d33] border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-sky-500" />
+            <input type="text" data-pg-field="line2" data-pg-idx="${idx}" value="${escapeAttr(pg.line2)}" placeholder="第二行文字（可留空）" class="w-full bg-[#121d33] border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-sky-500" />
+            <div class="grid grid-cols-2 gap-2">
+              <select data-pg-field="color1" data-pg-idx="${idx}" class="bg-[#121d33] border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+                ${LED_PALETTE.map(c => `<option value="${c.hex}" ${pg.color1 === c.hex ? 'selected' : ''}>第一行：${c.name}色</option>`).join('')}
+              </select>
+              <select data-pg-field="color2" data-pg-idx="${idx}" class="bg-[#121d33] border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+                ${LED_PALETTE.map(c => `<option value="${c.hex}" ${pg.color2 === c.hex ? 'selected' : ''}>第二行：${c.name}色</option>`).join('')}
+              </select>
+            </div>
+          `;
+          list.appendChild(card);
+        });
+
+        list.querySelectorAll('[data-del-page]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.extraPages.splice(Number(btn.getAttribute('data-del-page')), 1);
+            manualPageOverride = null;
+            renderCarouselPages();
+          });
+        });
+
+        list.querySelectorAll('[data-pg-field]').forEach((input) => {
+          input.addEventListener('input', () => {
+            const idx = Number(input.getAttribute('data-pg-idx'));
+            const field = input.getAttribute('data-pg-field');
+            if (state.extraPages[idx]) state.extraPages[idx][field] = input.value;
+          });
+        });
+      }
+
+      function syncUIFromState() {
+        $('layoutMode').value = state.layoutMode;
+        $('fontSizeMode').value = state.fontSizeMode || 'medium';
+        $('trainTypeSelect').value = state.trainTypeSelect;
+        $('customTrainType').value = state.customTrainType || '';
+        $('customTrainTypeWrap').classList.toggle('hidden', state.trainTypeSelect !== '__custom__');
+
+        $('trainNo').value = state.trainNo;
+        $('carLabel').value = state.carLabel;
+        $('viaLine').value = state.viaLine;
+        $('originStation').value = state.originStation;
+        $('arrowStyle').value = state.arrowStyle;
+        $('destStation').value = state.destStation;
+        $('statusText').value = state.statusText;
+        $('englishSubtitle').value = state.englishSubtitle;
+        $('showTrainType').checked = state.showTrainType;
+        $('showTrainNo').checked = state.showTrainNo;
+        $('showStatusBox').checked = state.showStatusBox;
+
+        $('freeLine1').value = state.freeLine1;
+        $('freeLine2').value = state.freeLine2;
+        $('freeAlign').value = state.freeAlign;
+        $('freeOuterBorder').checked = state.freeOuterBorder;
+
+        const isFree = state.layoutMode === 'free-text';
+        $('structuredFields').classList.toggle('hidden', isFree);
+        $('freeTextFields').classList.toggle('hidden', !isFree);
+
+        $('matrixCols').value = state.matrixCols;
+        $('valCols').textContent = `${state.matrixCols} px`;
+        $('matrixRows').value = state.matrixRows;
+        $('valRows').textContent = `${state.matrixRows} px`;
+        $('dotSize').value = state.dotSize;
+        $('valDotSize').textContent = `${state.dotSize}%`;
+        $('dotPitch').value = state.dotPitch;
+        $('valDotPitch').textContent = `${state.dotPitch} px`;
+        $('brightness').value = state.brightness;
+        $('valBrightness').textContent = `${state.brightness}%`;
+        $('sharpness').value = state.sharpness || 68;
+        $('valSharpness').textContent = `${state.sharpness || 68}%`;
+        $('dotShape').value = state.dotShape;
+        $('bezelStyle').value = state.bezelStyle;
+        $('showUnlitGrid').checked = state.showUnlitGrid;
+
+        $('marqueeMode').value = state.marqueeMode;
+        $('marqueeSpeed').value = state.marqueeSpeed;
+        $('valMarqueeSpeed').textContent = `${state.marqueeSpeed} 格/秒`;
+        $('blinkMode').value = state.blinkMode;
+        $('carouselEnabled').checked = state.carouselEnabled;
+        $('carouselInterval').value = state.carouselInterval;
+        $('valCarouselInterval').textContent = `${state.carouselInterval} 秒`;
+
+        applyLiveryClass($('trainExteriorFrame'), $('trainHeaderDeco'), state.bezelStyle);
+        renderPresetCards();
+        renderColorPickers();
+        renderCarouselPages();
+      }
+
+      // ============================================================
+      // 12. SAVED WORKS (LOCALSTORAGE + JSON)
+      // ============================================================
+      function loadSavedPresets() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) { return []; }
+      }
+
+      function savePresetsToStorage(list) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); return true; }
+        catch (e) { return false; }
+      }
+
+      function renderSavedList() {
+        const list = loadSavedPresets();
+        const wrap = $('savedPresetList');
+        wrap.innerHTML = '';
+        if (!list.length) {
+          wrap.innerHTML = `<div class="text-xs text-slate-500 bg-[#080e1c] border border-dashed border-slate-700 rounded-lg p-3 text-center">目前尚未保存任何作品</div>`;
+          return;
+        }
+        list.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-[#080e1c] border border-slate-700/80 rounded-lg px-3 py-2';
+          row.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-100 truncate">${escapeAttr(item.name)}</div>
+              <div class="text-[10px] text-slate-400">${escapeAttr(item.date)} · ${item.state.matrixCols}×${item.state.matrixRows}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-load-saved="${idx}" class="px-2 py-1 rounded bg-blue-600/80 hover:bg-blue-500 text-[11px] text-white">載入</button>
+              <button type="button" data-del-saved="${idx}" class="px-2 py-1 rounded bg-slate-800 hover:bg-rose-600/80 text-[11px] text-slate-300 hover:text-white">刪除</button>
+            </div>
+          `;
+          wrap.appendChild(row);
+        });
+
+        wrap.querySelectorAll('[data-load-saved]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const items = loadSavedPresets();
+            const item = items[Number(btn.getAttribute('data-load-saved'))];
+            if (item) {
+              state = Object.assign(cloneObj(PRESETS[0].state), item.state);
+              activePresetId = null;
+              manualPageOverride = null;
+              customPixels = new Map(item.customPixels || []);
+              syncUIFromState();
+              showToast(`已載入作品「${item.name}」`, 'success');
+            }
+          });
+        });
+
+        wrap.querySelectorAll('[data-del-saved]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const items = loadSavedPresets();
+            const removed = items.splice(Number(btn.getAttribute('data-del-saved')), 1);
+            savePresetsToStorage(items);
+            renderSavedList();
+            if (removed[0]) showToast(`已刪除「${removed[0].name}」`, 'info');
+          });
+        });
+      }
+
+      function saveCurrentDesign(customName) {
+        const name = (customName || '').trim() || `${getEffectiveTrainType()} ${state.trainNo || '自訂'}`;
+        const items = loadSavedPresets();
+        const now = new Date();
+        const dateStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        items.unshift({ name, date: dateStr, state: cloneObj(state), customPixels: Array.from(customPixels.entries()) });
+        if (items.length > 20) items.pop();
+        const ok = savePresetsToStorage(items);
+        renderSavedList();
+        showToast(ok ? `已儲存作品「${name}」` : '無法寫入本機儲存，請改用 JSON 匯出', ok ? 'success' : 'warn');
+      }
+
+      // ============================================================
+      // 13. EVENT BINDING
+      // ============================================================
+      function bindEvents() {
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tab = btn.getAttribute('data-tab');
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+            $(`tab-${tab}`).classList.remove('hidden');
+          });
+        });
+
+        $('layoutMode').addEventListener('change', (e) => {
+          state.layoutMode = e.target.value;
+          activePresetId = null;
+          syncUIFromState();
+        });
+
+        $('fontSizeMode').addEventListener('change', (e) => {
+          state.fontSizeMode = e.target.value;
+        });
+
+        $('trainTypeSelect').addEventListener('change', (e) => {
+          state.trainTypeSelect = e.target.value;
+          $('customTrainTypeWrap').classList.toggle('hidden', state.trainTypeSelect !== '__custom__');
+          activePresetId = null;
+          renderPresetCards();
+        });
+
+        [
+          ['customTrainType', 'customTrainType'], ['trainNo', 'trainNo'],
+          ['carLabel', 'carLabel'], ['viaLine', 'viaLine'],
+          ['originStation', 'originStation'], ['arrowStyle', 'arrowStyle'],
+          ['destStation', 'destStation'], ['statusText', 'statusText'],
+          ['englishSubtitle', 'englishSubtitle'], ['freeLine1', 'freeLine1'],
+          ['freeLine2', 'freeLine2'], ['freeAlign', 'freeAlign']
+        ].forEach(([id, key]) => {
+          $(id).addEventListener('input', (e) => {
+            state[key] = e.target.value;
+            activePresetId = null;
+          });
+        });
+
+        [
+          ['showTrainType', 'showTrainType'], ['showTrainNo', 'showTrainNo'],
+          ['showStatusBox', 'showStatusBox'], ['freeOuterBorder', 'freeOuterBorder'],
+          ['showUnlitGrid', 'showUnlitGrid'], ['carouselEnabled', 'carouselEnabled']
+        ].forEach(([id, key]) => {
+          $(id).addEventListener('change', (e) => {
+            state[key] = e.target.checked;
+            if (key === 'carouselEnabled') manualPageOverride = null;
+          });
+        });
+
+        $('btnSwapStations').addEventListener('click', () => {
+          const tmp = state.originStation;
+          state.originStation = state.destStation;
+          state.destStation = tmp;
+          $('originStation').value = state.originStation;
+          $('destStation').value = state.destStation;
+        });
+
+        [
+          ['matrixCols', 'matrixCols', 'valCols', ' px'],
+          ['matrixRows', 'matrixRows', 'valRows', ' px'],
+          ['dotSize', 'dotSize', 'valDotSize', '%'],
+          ['dotPitch', 'dotPitch', 'valDotPitch', ' px'],
+          ['brightness', 'brightness', 'valBrightness', '%'],
+          ['sharpness', 'sharpness', 'valSharpness', '%'],
+          ['marqueeSpeed', 'marqueeSpeed', 'valMarqueeSpeed', ' 格/秒'],
+          ['carouselInterval', 'carouselInterval', 'valCarouselInterval', ' 秒']
+        ].forEach(([id, key, valId, suffix]) => {
+          $(id).addEventListener('input', (e) => {
+            state[key] = Number(e.target.value);
+            $(valId).textContent = `${state[key]}${suffix}`;
+          });
+        });
+
+        document.querySelectorAll('.res-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const [c, r] = btn.getAttribute('data-res').split(',').map(Number);
+            state.matrixCols = c;
+            state.matrixRows = r;
+            syncUIFromState();
+          });
+        });
+
+        $('dotShape').addEventListener('change', (e) => { state.dotShape = e.target.value; });
+        $('bezelStyle').addEventListener('change', (e) => {
+          state.bezelStyle = e.target.value;
+          applyLiveryClass($('trainExteriorFrame'), $('trainHeaderDeco'), state.bezelStyle);
+        });
+
+        $('marqueeMode').addEventListener('change', (e) => { state.marqueeMode = e.target.value; animElapsedMs = 0; });
+        $('blinkMode').addEventListener('change', (e) => { state.blinkMode = e.target.value; });
+
+        $('btnAddPage').addEventListener('click', () => {
+          state.extraPages.push({
+            line1: state.englishSubtitle || `${getEffectiveTrainType()} ${state.trainNo}`,
+            line2: `${state.originStation} → ${state.destStation}`,
+            color1: '#ffd900',
+            color2: '#f4f8ff'
+          });
+          state.carouselEnabled = true;
+          $('carouselEnabled').checked = true;
+          manualPageOverride = null;
+          renderCarouselPages();
+          showToast('已新增輪播頁面並啟用多頁輪播', 'info');
+        });
+
+        // Pixel Edit Mode
+        $('pixelEditEnabled').addEventListener('change', (e) => {
+          pixelEditMode = e.target.checked;
+          ledCanvas.classList.toggle('pixel-edit-cursor', pixelEditMode);
+          $('pixelModeBadge').classList.toggle('hidden', !pixelEditMode);
+          if (pixelEditMode) showToast('畫筆已開啟：可在 LED 畫面點擊或拖曳塗繪燈珠', 'info');
+        });
+
+        $('btnBrushErase').addEventListener('click', () => {
+          brushErasing = !brushErasing;
+          $('btnBrushErase').classList.toggle('border-sky-400', brushErasing);
+          $('btnBrushErase').classList.toggle('text-sky-300', brushErasing);
+          renderBrushColors();
+        });
+
+        $('btnClearPixels').addEventListener('click', () => {
+          customPixels.clear();
+          showToast('已清除手繪燈珠筆跡', 'info');
+        });
+
+        ledCanvas.addEventListener('pointerdown', (e) => {
+          if (!pixelEditMode) return;
+          isPointerDrawing = true;
+          paintCanvasAtEvent(e);
+        });
+        ledCanvas.addEventListener('pointermove', (e) => {
+          if (isPointerDrawing) paintCanvasAtEvent(e);
+        });
+        window.addEventListener('pointerup', () => { isPointerDrawing = false; });
+
+        // Play / Pause & Next Page
+        function togglePlay() {
+          isPlaying = !isPlaying;
+          $('playBtnText').textContent = isPlaying ? '暫停' : '播放';
+          $('fsBtnPlay').textContent = isPlaying ? '暫停' : '播放';
+        }
+        $('btnTogglePlay').addEventListener('click', togglePlay);
+        $('fsBtnPlay').addEventListener('click', togglePlay);
+
+        function nextPage() {
+          const total = 1 + state.extraPages.length;
+          if (total <= 1) {
+            showToast('請先在「動態輪播」新增頁面', 'info');
+            return;
+          }
+          state.carouselEnabled = true;
+          $('carouselEnabled').checked = true;
+          manualPageOverride = manualPageOverride === null ? (1 % total) : ((manualPageOverride + 1) % total);
+          showToast(`切換至第 ${manualPageOverride + 1} / ${total} 頁`, 'info');
+        }
+        $('btnNextPage').addEventListener('click', nextPage);
+        $('fsBtnNext').addEventListener('click', nextPage);
+
+        // Fullscreen Showcase
+        $('btnFullscreen').addEventListener('click', openFullscreen);
+        $('btnFullscreenTop').addEventListener('click', openFullscreen);
+        $('fsBtnClose').addEventListener('click', closeFullscreen);
+        $('fsLiverySelect').addEventListener('change', (e) => {
+          applyLiveryClass($('fullscreenOverlay'), $('fsTrainDeco'), e.target.value);
+        });
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            if (isFullscreenOpen) closeFullscreen();
+            $('helpModal').classList.add('hidden');
+          }
+        });
+
+        // Help Modal
+        $('btnHelpModal').addEventListener('click', () => $('helpModal').classList.remove('hidden'));
+        $('btnCloseHelp').addEventListener('click', () => $('helpModal').classList.add('hidden'));
+        $('btnConfirmHelp').addEventListener('click', () => $('helpModal').classList.add('hidden'));
+
+        // Reset
+        $('btnReset').addEventListener('click', () => {
+          state = cloneObj(PRESETS[0].state);
+          activePresetId = PRESETS[0].id;
+          manualPageOverride = null;
+          customPixels.clear();
+          animElapsedMs = 0;
+          isPlaying = true;
+          $('playBtnText').textContent = '暫停';
+          syncUIFromState();
+          showToast('已恢復預設高清晰顯示器設定', 'info');
+        });
+
+        // Exports
+        $('btnExportPng').addEventListener('click', exportPng);
+        $('btnExportPngTop').addEventListener('click', exportPng);
+        $('btnExportGif').addEventListener('click', exportGif);
+        $('btnExportGifTop').addEventListener('click', exportGif);
+
+        // Save / JSON
+        $('btnSavePreset').addEventListener('click', () => {
+          saveCurrentDesign($('saveNameInput').value);
+          $('saveNameInput').value = '';
+        });
+        $('btnQuickSave').addEventListener('click', () => saveCurrentDesign(''));
+
+        $('btnExportJson').addEventListener('click', () => {
+          const payload = { state, customPixels: Array.from(customPixels.entries()) };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          triggerDownload(blob, `TRA_LED_config_${Date.now()}.json`);
+          showToast('已匯出 JSON 設定檔', 'success');
+        });
+
+        $('inputImportJson').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result));
+              const loadedState = parsed.state || parsed;
+              if (loadedState && typeof loadedState === 'object' && loadedState.matrixCols) {
+                state = Object.assign(cloneObj(PRESETS[0].state), loadedState);
+                customPixels = new Map(parsed.customPixels || []);
+                activePresetId = null;
+                manualPageOverride = null;
+                syncUIFromState();
+                showToast('已成功匯入設定檔', 'success');
+              } else {
+                showToast('JSON 格式不符，無法匯入', 'warn');
+              }
+            } catch (err) {
+              showToast('讀取 JSON 失敗', 'warn');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+      }
+
+      // ============================================================
+      // 14. INIT
+      // ============================================================
+      function init() {
+        if (window.lucide) window.lucide.createIcons();
+        renderSymbolBar();
+        renderBrushColors();
+        bindEvents();
+        syncUIFromState();
+        renderSavedList();
+        startLoop();
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
